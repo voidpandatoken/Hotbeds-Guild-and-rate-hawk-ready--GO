@@ -1,0 +1,1200 @@
+<!DOCTYPE html>
+<!--
+  RATEHAWK-READY VERSION — built 2026-11-13 from the mockup (edited/city.html, untouched).
+  This page is an editorial city guide: descriptions, highways, transit,
+  amenities and photos are guide content. It shows NO stay counts, NO
+  from-prices, NO named hotels and NO tax rates — inventory, pricing and
+  taxes come only from search and checkout.
+  The sidebar search submits to results.html, which runs the search.
+  No backend endpoint is called from this page.
+-->
+<html lang="en" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hotbeds.ca — Canadian City Guide, Highways & Amenities</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            red: '#e63946',
+                            redDark: '#c92a37',
+                            light: '#f8fafc',
+                            white: '#ffffff',
+                            text: '#0f172a',
+                            muted: '#64748b'
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'Segoe UI', 'Roboto', 'sans-serif'],
+                    },
+                    boxShadow: {
+                        'soft': '0 4px 20px rgba(0, 0, 0, 0.05)',
+                        'soft-lg': '0 10px 30px rgba(0, 0, 0, 0.09)',
+                        'soft-xl': '0 20px 40px rgba(0, 0, 0, 0.14)',
+                    }
+                }
+            }
+        }
+
+        // Global Mobile Menu Controller (Guaranteed instant response on mobile tap)
+        window.toggleMobileMenu = function(forceClose = false) {
+            const menu = document.getElementById('mobile-menu');
+            const openIcon = document.getElementById('menu-icon-open');
+            const closeIcon = document.getElementById('menu-icon-close');
+            const btn = document.getElementById('mobile-menu-btn');
+            if (!menu) return;
+
+            const isHidden = menu.classList.contains('hidden');
+            if (forceClose || !isHidden) {
+                menu.classList.add('hidden');
+                if (openIcon) openIcon.classList.remove('hidden');
+                if (closeIcon) closeIcon.classList.add('hidden');
+                if (btn) btn.setAttribute('aria-expanded', 'false');
+            } else {
+                menu.classList.remove('hidden');
+                if (openIcon) openIcon.classList.add('hidden');
+                if (closeIcon) closeIcon.classList.remove('hidden');
+                if (btn) btn.setAttribute('aria-expanded', 'true');
+            }
+        };
+    </script>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    
+    <style>
+        body { 
+            font-family: 'Inter', sans-serif; 
+            background-color: #f8fafc;
+            overflow-x: hidden;
+        }
+        
+        .hide-scrollbar::-webkit-scrollbar { display: none; }
+        .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        @keyframes pulse-dot {
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(230, 57, 70, 0.7); }
+            70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(230, 57, 70, 0); }
+            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(230, 57, 70, 0); }
+        }
+        .urgency-dot {
+            animation: pulse-dot 2s infinite;
+        }
+    </style>
+</head>
+<body class="text-brand-text flex flex-col min-h-screen">
+
+    <!-- ================================================================= -->
+    <!-- STICKY UNIFIED HEADER (ZERO MOBILE BLEEDING OR OVERLAP)           -->
+    <!-- ================================================================= -->
+    <header class="sticky top-0 w-full z-50 flex flex-col bg-white border-b border-gray-200 shadow-sm">
+        
+        <!-- 1. Top Utility Bar & Nationwide Region Selector -->
+        <div class="bg-slate-900 text-white py-1.5 px-3 sm:px-6">
+            <div class="max-w-7xl mx-auto flex justify-between items-center gap-2 text-[10px] sm:text-[11px]">
+                <a href="club.html" class="flex items-center gap-1.5 font-medium text-gray-200 hover:text-white transition min-w-0">
+                    <span class="w-2 h-2 rounded-full bg-brand-red animate-pulse shrink-0"></span>
+                    <span id="top-bar-club-text" class="truncate">
+                        <strong>HOT BEDS CLUB:</strong> Automatic Enrollment — Complimentary 1st Year • Local Perks Included &rarr;
+                    </span>
+                </a>
+
+                <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+                    <div class="flex items-center gap-1 bg-white/10 px-2 py-0.5 rounded-full border border-white/15">
+                        <span class="text-brand-red text-[10px]">📍</span>
+                        <label for="region-select" class="sr-only">Select Region</label>
+                        <select id="region-select" class="bg-transparent text-white font-bold text-[10px] sm:text-[11px] focus:outline-none cursor-pointer pr-1">
+                            <option value="ALL" class="text-slate-900 font-bold">All Canada</option>
+                            <option value="ON" class="text-slate-900 font-bold" selected>Ontario (ON)</option>
+                            <option value="BC" class="text-slate-900 font-bold">British Columbia (BC)</option>
+                            <option value="AB" class="text-slate-900 font-bold">Alberta (AB)</option>
+                            <option value="QC" class="text-slate-900 font-bold">Quebec (QC)</option>
+                            <option value="PR" class="text-slate-900 font-bold">Prairies (MB/SK)</option>
+                            <option value="AT" class="text-slate-900 font-bold">Atlantic (NS/NB/NL)</option>
+                        </select>
+                    </div>
+                    <span class="font-bold text-gray-300 hidden md:inline">CAD $</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. Main Navigation Bar -->
+        <div class="max-w-7xl mx-auto w-full px-3 sm:px-6 lg:px-8 relative bg-white">
+            <div class="flex justify-between items-center h-16 sm:h-20 gap-2">
+                
+                <!-- Brand Logo -->
+                <div class="flex-shrink-0 flex items-center">
+                    <a href="index.html" class="flex items-center">
+                        <img src="LOGO.png" alt="Hotbeds.ca" class="h-9 sm:h-12 md:h-14 w-auto object-contain" onerror="this.onerror=null; this.outerHTML='<span class=\'font-black text-2xl sm:text-3xl tracking-tighter text-brand-text uppercase\'>Hot<span class=\'text-brand-red\'>beds</span><span class=\'text-xs font-bold text-gray-400\'>.ca</span></span>'">
+                    </a>
+                </div>
+                
+                <!-- Desktop Navigation Links -->
+                <nav class="hidden lg:flex items-center space-x-7">
+                    <a href="cities.html" class="text-brand-red font-extrabold uppercase text-[11px] tracking-widest border-b-2 border-brand-red pb-1">Cities</a>
+                    <a href="results.html" class="text-brand-text hover:text-brand-red font-bold transition-colors uppercase text-[11px] tracking-widest">Search Stays</a>
+                    <a href="corporate.html" class="text-brand-text hover:text-brand-red font-bold transition-colors uppercase text-[11px] tracking-widest">Corporate Desk</a>
+                    <a href="partners.html" class="text-brand-text hover:text-brand-red font-bold transition-colors uppercase text-[11px] tracking-widest">Partner Network</a>
+                    <a href="manage-booking.html" class="text-brand-text hover:text-brand-red font-bold transition-colors uppercase text-[11px] tracking-widest">My Booking</a>
+                </nav>
+                
+                <!-- Right CTA: Hot Beds Club Pill + Mobile Menu Button -->
+                <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+                    <a href="club.html" id="header-club-btn" class="group flex items-center gap-2 bg-brand-text hover:bg-black text-white p-1 pr-3 sm:pr-4 rounded-full shadow-sm border border-gray-800 transition-all">
+                        <div class="w-7 h-7 sm:w-8 sm:h-8 bg-brand-red rounded-full flex items-center justify-center shadow-inner group-hover:scale-105 transition-transform shrink-0">
+                            <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"></path></svg>
+                        </div>
+                        <div class="flex flex-col justify-center text-left">
+                            <span id="header-club-title" class="text-[9px] sm:text-[10px] font-extrabold uppercase tracking-wider text-white leading-none">Hot Beds Club</span>
+                            <span class="text-[8px] sm:text-[9px] font-bold text-gray-300 uppercase tracking-wider mt-0.5">
+                                JOIN FREE
+                            </span>
+                        </div>
+                    </a>
+
+                    <!-- High-Target Mobile Hamburger Toggle Button -->
+                    <button type="button" id="mobile-menu-btn" onclick="window.toggleMobileMenu()" aria-label="Toggle Navigation Menu" aria-expanded="false" class="lg:hidden w-10 h-10 rounded-xl bg-gray-100 hover:bg-gray-200 border border-gray-200 flex items-center justify-center text-brand-text hover:text-brand-red focus:outline-none transition shrink-0">
+                        <svg id="menu-icon-open" class="w-6 h-6 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M4 6h16M4 12h16M4 18h16"></path></svg>
+                        <svg id="menu-icon-close" class="w-6 h-6 pointer-events-none hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Mobile Dropdown Navigation Drawer -->
+            <div id="mobile-menu" class="hidden lg:hidden absolute top-full left-0 right-0 w-full bg-white border-b-2 border-gray-200 shadow-2xl z-50 flex flex-col divide-y divide-gray-100">
+                <a href="index.html" onclick="window.toggleMobileMenu(true)" class="px-5 py-3.5 text-brand-text font-extrabold hover:bg-gray-50 uppercase tracking-widest text-xs flex justify-between items-center">
+                    <span>Home</span>
+                    <span class="text-gray-400">&rarr;</span>
+                </a>
+                <a href="cities.html" onclick="window.toggleMobileMenu(true)" class="px-5 py-3.5 text-brand-text font-extrabold hover:bg-gray-50 uppercase tracking-widest text-xs flex justify-between items-center">
+                    <span>All Canadian Cities Directory</span>
+                    <span class="text-gray-400">&rarr;</span>
+                </a>
+                <a href="results.html" onclick="window.toggleMobileMenu(true)" class="px-5 py-3.5 text-brand-text font-extrabold hover:bg-gray-50 uppercase tracking-widest text-xs flex justify-between items-center">
+                    <span>Search All Stays</span>
+                    <span class="text-gray-400">&rarr;</span>
+                </a>
+                <a href="corporate.html" onclick="window.toggleMobileMenu(true)" class="px-5 py-3.5 text-brand-text font-extrabold hover:bg-gray-50 uppercase tracking-widest text-xs flex justify-between items-center">
+                    <span>Corporate &amp; Group Blocks (5+ Rooms)</span>
+                    <span class="text-gray-400">&rarr;</span>
+                </a>
+                <a href="partners.html" onclick="window.toggleMobileMenu(true)" class="px-5 py-3.5 text-brand-text font-extrabold hover:bg-gray-50 uppercase tracking-widest text-xs flex justify-between items-center">
+                    <span>Partner Network</span>
+                    <span class="text-gray-400">&rarr;</span>
+                </a>
+                <a href="manage-booking.html" onclick="window.toggleMobileMenu(true)" class="px-5 py-3.5 text-brand-text font-extrabold hover:bg-gray-50 uppercase tracking-widest text-xs flex justify-between items-center">
+                    <span>Manage My Booking</span>
+                    <span class="text-gray-400">&rarr;</span>
+                </a>
+                <a href="club.html" onclick="window.toggleMobileMenu(true)" class="px-5 py-4 bg-slate-900 text-white font-black uppercase tracking-widest text-xs flex justify-between items-center">
+                    <span>★ Hot Beds Club</span>
+                    <span class="text-brand-red">&rarr;</span>
+                </a>
+            </div>
+        </div>
+
+        <!-- 3. Quick-Switch Canadian City Pills Bar -->
+        <div class="bg-gray-50 border-t border-gray-100 py-2">
+            <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+                <div class="flex gap-2 overflow-x-auto hide-scrollbar items-center">
+                    <span class="text-[10px] font-extrabold text-gray-400 uppercase tracking-widest mr-1 hidden sm:inline whitespace-nowrap">
+                        Switch City Guide:
+                    </span>
+                    <div id="city-pills-container" class="flex gap-1.5 sm:gap-2 items-center"></div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- ================================================================= -->
+    <!-- MAIN CITY GUIDE CONTENT WORKSPACE                                 -->
+    <!-- ================================================================= -->
+    <main class="flex-grow w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-10">
+
+        <!-- 1. BREADCRUMB TRAIL & QUICK CITY SWITCHER DROPDOWN -->
+        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 pb-4 border-b border-gray-200">
+            <nav class="flex items-center gap-2 text-xs font-semibold text-gray-500 overflow-x-auto hide-scrollbar whitespace-nowrap">
+                <a href="index.html" class="hover:text-brand-red transition">Home</a>
+                <span>/</span>
+                <a href="cities.html" class="hover:text-brand-red transition">Canadian Cities Directory</a>
+                <span>/</span>
+                <span id="crumb-province" class="text-gray-600 font-bold">Ontario</span>
+                <span>/</span>
+                <span id="crumb-city" class="text-brand-red font-extrabold">Hamilton, ON</span>
+            </nav>
+
+            <div class="flex items-center gap-2 w-full sm:w-auto">
+                <label for="quick-city-select" class="text-[10px] font-extrabold uppercase tracking-widest text-gray-400 whitespace-nowrap">Jump to City:</label>
+                <select id="quick-city-select" class="w-full sm:w-56 bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-extrabold text-brand-text focus:outline-none focus:border-brand-red shadow-sm">
+                    <!-- Populated dynamically with all Canadian cities -->
+                </select>
+            </div>
+        </div>
+
+        <!-- 2. CITY TITLE HEADER & 4-PHOTO BENTO GALLERY -->
+        <section class="space-y-5">
+            <div class="flex flex-col lg:flex-row justify-between items-start lg:items-end gap-4">
+                <div>
+                    <div class="flex flex-wrap items-center gap-2 mb-2">
+                        <span id="city-corridor-badge" class="bg-slate-900 text-white text-[10px] font-extrabold uppercase tracking-widest px-3 py-1 rounded-full">
+                            GTHA &amp; QEW Highway Corridor
+                        </span>
+                        <span class="inline-flex items-center gap-1.5 text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full">
+                            <span>★</span>
+                            <span>Local Perks Included</span>
+                        </span>
+                    </div>
+                    <h1 id="city-title" class="text-3xl sm:text-5xl font-black text-brand-text tracking-tight leading-tight">
+                        Hamilton, Ontario
+                    </h1>
+                    <p id="city-tagline" class="text-xs sm:text-base font-medium text-gray-500 mt-1 max-w-3xl">
+                        Strategic Golden Horseshoe business, industrial, and convention hub linking Toronto and Niagara along the QEW and Highway 403 corridors.
+                    </p>
+                </div>
+
+                <div class="flex items-center self-stretch lg:self-auto justify-between lg:justify-end shrink-0">
+                    <a id="hero-search-city-btn" href="results.html?destination=Hamilton%2C+ON" class="bg-brand-red hover:bg-brand-redDark text-white font-extrabold text-xs uppercase tracking-widest px-5 py-3.5 rounded-xl shadow-md transition whitespace-nowrap">
+                        Search Stays &darr;
+                    </a>
+                </div>
+            </div>
+
+            <!-- 4-Photo City Bento Grid -->
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-3 h-[260px] sm:h-[380px] rounded-3xl overflow-hidden shadow-soft">
+                <div class="md:col-span-2 relative h-full bg-gray-900 overflow-hidden group">
+                    <img id="city-img-1" src="" alt="City Primary Skyline" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700">
+                    <div class="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-transparent"></div>
+                    <span id="city-img-caption" class="absolute bottom-3 left-4 text-white text-xs font-extrabold uppercase tracking-widest bg-black/60 backdrop-blur-sm px-3 py-1 rounded-lg">
+                        Hamilton Skyline &amp; Waterfront Corridor
+                    </span>
+                </div>
+                <div class="hidden md:flex flex-col gap-3 h-full">
+                    <div class="h-1/2 bg-gray-200 overflow-hidden relative">
+                        <img id="city-img-2" src="" alt="Executive Suites" class="w-full h-full object-cover hover:scale-105 transition-transform duration-500">
+                    </div>
+                    <div class="h-1/2 bg-gray-200 overflow-hidden relative">
+                        <img id="city-img-3" src="" alt="Local Dining & Lounge" class="w-full h-full object-cover hover:scale-105 transition-transform duration-500">
+                    </div>
+                </div>
+                <div class="hidden md:block h-full bg-gray-900 overflow-hidden relative">
+                    <img id="city-img-4" src="" alt="Regional Landmarks" class="w-full h-full object-cover opacity-85 hover:scale-105 transition-transform duration-500">
+                    <div class="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/20 to-transparent flex flex-col justify-end p-4 text-white">
+                        <span class="text-[10px] font-extrabold uppercase tracking-widest text-brand-red">Transit &amp; Access</span>
+                        <p id="city-bento-highway-tag" class="text-xs font-bold leading-snug mt-0.5">Direct QEW, Hwy 403 &amp; GO Transit Connectivity</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============================================================= -->
+        <!-- 3. TWO-COLUMN CITY BREAKDOWN: HIGHWAYS, AMENITIES & SIDEBAR   -->
+        <!-- ============================================================= -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            
+            <!-- LEFT COLUMN (8 Cols): City Description, Highways/Transit & Amenities -->
+            <div class="lg:col-span-8 space-y-8">
+                
+                <!-- A. Executive City Overview -->
+                <section class="bg-white rounded-2xl border border-gray-200 p-6 sm:p-8 shadow-soft space-y-4">
+                    <div class="flex justify-between items-center border-b border-gray-100 pb-3">
+                        <div>
+                            <span class="text-[10px] font-extrabold uppercase tracking-widest text-brand-red block">Destination Intelligence</span>
+                            <h2 id="overview-heading" class="text-xl font-black text-brand-text tracking-tight">About Staying in Hamilton</h2>
+                        </div>
+                        <span id="overview-prov-pill" class="text-[11px] font-extrabold uppercase bg-gray-100 text-gray-700 px-3 py-1 rounded-full">
+                            Province: ON
+                        </span>
+                    </div>
+                    <p id="city-description-p1" class="text-sm text-gray-600 leading-relaxed"></p>
+                    <p id="city-description-p2" class="text-sm text-gray-600 leading-relaxed"></p>
+                </section>
+
+                <!-- B. Highways, Transit Arteries & Regional Connectivity Matrix -->
+                <section class="bg-white rounded-2xl border border-gray-200 p-6 sm:p-8 shadow-soft">
+                    <div class="mb-5">
+                        <span class="text-[10px] font-extrabold uppercase tracking-widest text-brand-red block mb-1">Logistics &amp; Commuter Access</span>
+                        <h2 class="text-xl font-black text-brand-text tracking-tight">Highways, Transit &amp; Airport Corridors</h2>
+                        <p class="text-xs text-gray-500 mt-0.5">Key transportation arteries for this city:</p>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div class="bg-gray-50 rounded-xl p-4 border border-gray-200/80">
+                            <div class="flex items-center gap-2 mb-1.5">
+                                <span class="w-7 h-7 rounded-lg bg-slate-900 text-white flex items-center justify-center text-xs font-black">🛣️</span>
+                                <span class="text-xs font-extrabold uppercase tracking-wider text-brand-text">Major Highways &amp; Expressways</span>
+                            </div>
+                            <p id="city-highways-text" class="text-xs text-gray-600 font-semibold leading-relaxed"></p>
+                        </div>
+
+                        <div class="bg-gray-50 rounded-xl p-4 border border-gray-200/80">
+                            <div class="flex items-center gap-2 mb-1.5">
+                                <span class="w-7 h-7 rounded-lg bg-brand-red text-white flex items-center justify-center text-xs font-black">🚆</span>
+                                <span class="text-xs font-extrabold uppercase tracking-wider text-brand-text">Rail &amp; Regional Transit Hubs</span>
+                            </div>
+                            <p id="city-transit-text" class="text-xs text-gray-600 font-semibold leading-relaxed"></p>
+                        </div>
+
+                        <div class="bg-gray-50 rounded-xl p-4 border border-gray-200/80">
+                            <div class="flex items-center gap-2 mb-1.5">
+                                <span class="w-7 h-7 rounded-lg bg-blue-600 text-white flex items-center justify-center text-xs font-black">✈️</span>
+                                <span class="text-xs font-extrabold uppercase tracking-wider text-brand-text">Airport Connectivity</span>
+                            </div>
+                            <p id="city-airport-text" class="text-xs text-gray-600 font-semibold leading-relaxed"></p>
+                        </div>
+
+                        <div class="bg-gray-50 rounded-xl p-4 border border-gray-200/80">
+                            <div class="flex items-center gap-2 mb-1.5">
+                                <span class="w-7 h-7 rounded-lg bg-emerald-600 text-white flex items-center justify-center text-xs font-black">🏢</span>
+                                <span class="text-xs font-extrabold uppercase tracking-wider text-brand-text">Business, Arena &amp; Event Hubs</span>
+                            </div>
+                            <p id="city-business-text" class="text-xs text-gray-600 font-semibold leading-relaxed"></p>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- C. City Amenities, Landmarks & Local Partner Perks -->
+                <section class="bg-white rounded-2xl border border-gray-200 p-6 sm:p-8 shadow-soft space-y-6">
+                    <div>
+                        <span class="text-[10px] font-extrabold uppercase tracking-widest text-brand-red block mb-1">What’s Around Your Hotel</span>
+                        <h2 class="text-xl font-black text-brand-text tracking-tight">City Amenities, Landmarks &amp; Local Perks</h2>
+                    </div>
+
+                    <div id="city-amenities-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                        <!-- Populated dynamically with city amenities & attractions -->
+                    </div>
+
+                    <!-- Two-Phase Hot Beds Club + Local City Perks Callout -->
+                    <div class="bg-slate-900 text-white rounded-2xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border border-gray-800">
+                        <div class="space-y-1">
+                            <div class="flex items-center gap-2">
+                                <span class="bg-brand-red text-white text-[9px] font-black uppercase px-2 py-0.5 rounded">Local City Perks</span>
+                                <span class="text-xs font-extrabold uppercase tracking-wider text-white">Local Perks Included + Local Discounts at Checkout</span>
+                            </div>
+                            <p class="text-xs text-gray-300 leading-relaxed">
+                                Your first reservation automatically enrolls you in the <strong>Hot Beds Club</strong>, and local perks are included with your booking — access to discounted dining, workspace, and wellness services in <span class="city-name-inline font-bold text-white">Hamilton</span>.
+                            </p>
+                        </div>
+                        <a href="#city-top-hotels" class="bg-white hover:bg-gray-100 text-brand-text font-extrabold text-xs uppercase tracking-widest px-4 py-3 rounded-xl shrink-0 transition">
+                            Search Stays &darr;
+                        </a>
+                    </div>
+                </section>
+
+            </div>
+
+            <!-- RIGHT COLUMN (4 Cols): CITY SEARCH & PRICING NOTE -->
+            <aside class="lg:col-span-4 space-y-5 sticky top-[145px]">
+                
+                <!-- 1. CITY SEARCH BOX -->
+                <div class="bg-slate-900 text-white rounded-2xl p-6 border border-gray-800 shadow-soft-xl space-y-5">
+                    
+                    <div>
+                        <span class="text-[10px] font-extrabold uppercase tracking-widest text-gray-400 block">Search This City</span>
+                        <h3 class="text-lg font-black tracking-tight">Search <span class="city-name-inline">Hamilton</span> Stays</h3>
+                    </div>
+
+                    <form id="city-sidebar-search" action="results.html" method="GET" class="space-y-3.5">
+                        <input type="hidden" id="sidebar-dest-input" name="destination" value="Hamilton, ON">
+                        
+                        <div>
+                            <label for="city-checkin" class="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-1">Check-in Date</label>
+                            <input type="date" id="city-checkin" name="checkin" required class="w-full bg-gray-800 border border-gray-700 rounded-xl p-3 text-xs font-bold text-white focus:border-brand-red outline-none">
+                        </div>
+
+                        <div>
+                            <div class="flex justify-between items-center mb-1">
+                                <label for="city-checkout" class="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Check-out Date</label>
+                                <span id="city-nights-badge" class="text-[9px] font-extrabold uppercase bg-brand-red text-white px-2 py-0.5 rounded-full">1 Night</span>
+                            </div>
+                            <input type="date" id="city-checkout" name="checkout" required class="w-full bg-gray-800 border border-gray-700 rounded-xl p-3 text-xs font-bold text-white focus:border-brand-red outline-none">
+                        </div>
+
+                        <div>
+                            <label for="city-guests" class="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-1">Rooms &amp; Guests</label>
+                            <select id="city-guests" name="guests" class="w-full bg-gray-800 border border-gray-700 rounded-xl p-3 text-xs font-bold text-white focus:border-brand-red outline-none">
+                                <option value="1">1 Adult (1 Room)</option>
+                                <option value="2" selected>2 Adults (1 Room)</option>
+                                <option value="3">3 Adults (1 Room)</option>
+                                <option value="4">4+ Guests / Group</option>
+                            </select>
+                        </div>
+
+                        <button type="submit" class="w-full bg-brand-red hover:bg-brand-redDark text-white font-black py-3.5 rounded-xl uppercase tracking-widest text-xs shadow-md transition">
+                            Search Available Stays &rarr;
+                        </button>
+                    </form>
+                </div>
+
+                <!-- 2. Upfront Pricing Note -->
+                <div class="bg-white rounded-2xl border border-gray-200 p-5 shadow-soft space-y-3">
+                    <div class="border-b border-gray-100 pb-2.5">
+                        <span class="text-[11px] font-extrabold uppercase tracking-wider text-brand-text">Upfront Pricing</span>
+                    </div>
+                    <p class="text-xs text-gray-600 leading-relaxed">
+                        Every stay shows an itemized breakdown of taxes and any property fees at checkout, before you pay.
+                    </p>
+                    <div class="flex justify-between text-xs pt-1 border-t border-gray-100">
+                        <span class="text-gray-500 font-semibold">Local Perks:</span>
+                        <span class="font-extrabold text-emerald-700">Included with Your Booking</span>
+                    </div>
+                </div>
+
+            </aside>
+
+        </div>
+
+        <!-- ============================================================= -->
+        <!-- 4. SEARCH STAYS IN THIS CITY -->
+        <!-- ============================================================= -->
+        <section id="city-top-hotels" class="pt-8 border-t border-gray-200 space-y-6">
+            <div class="bg-slate-900 text-white rounded-2xl p-6 sm:p-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                <div>
+                    <span class="text-[10px] font-extrabold uppercase tracking-widest text-brand-red block mb-1">Search Stays</span>
+                    <h2 class="text-2xl sm:text-3xl font-black tracking-tight">
+                        Hotels in <span class="city-name-inline">Hamilton</span>
+                    </h2>
+                    <p class="text-xs text-gray-300 font-medium mt-0.5">
+                        Search rates for your dates — local perks included with your booking.
+                    </p>
+                </div>
+                <a id="section-all-results-link" href="results.html?destination=Hamilton%2C+ON" class="bg-brand-red hover:bg-brand-redDark text-white font-extrabold text-xs uppercase tracking-widest px-5 py-3.5 rounded-xl shadow-md transition whitespace-nowrap shrink-0">
+                    Search Stays &rarr;
+                </a>
+            </div>
+        </section>
+
+        <!-- ============================================================= -->
+        <!-- 5. EXPLORE OTHER MAJOR CANADIAN CITIES + US COMING SOON       -->
+        <!-- ============================================================= -->
+        <section class="pt-8 border-t border-gray-200 space-y-5">
+            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-3">
+                <div>
+                    <span class="text-[10px] font-extrabold uppercase tracking-widest text-brand-red block mb-1">Coast-to-Coast Network</span>
+                    <h2 class="text-xl sm:text-2xl font-black text-brand-text tracking-tight">Explore Other Major Canadian Cities</h2>
+                </div>
+
+                <!-- Province Switcher Tabs -->
+                <div class="flex gap-1.5 overflow-x-auto hide-scrollbar w-full sm:w-auto pb-1">
+                    <button type="button" data-prov="ALL" class="other-prov-tab px-3 py-1.5 rounded-xl text-[11px] font-extrabold bg-brand-text text-white transition whitespace-nowrap">All Canada</button>
+                    <button type="button" data-prov="ON" class="other-prov-tab px-3 py-1.5 rounded-xl text-[11px] font-bold bg-gray-100 text-gray-700 hover:bg-gray-200 transition whitespace-nowrap">Ontario</button>
+                    <button type="button" data-prov="BC" class="other-prov-tab px-3 py-1.5 rounded-xl text-[11px] font-bold bg-gray-100 text-gray-700 hover:bg-gray-200 transition whitespace-nowrap">BC</button>
+                    <button type="button" data-prov="AB" class="other-prov-tab px-3 py-1.5 rounded-xl text-[11px] font-bold bg-gray-100 text-gray-700 hover:bg-gray-200 transition whitespace-nowrap">Alberta</button>
+                    <button type="button" data-prov="QC" class="other-prov-tab px-3 py-1.5 rounded-xl text-[11px] font-bold bg-gray-100 text-gray-700 hover:bg-gray-200 transition whitespace-nowrap">Quebec</button>
+                    <button type="button" data-prov="PR" class="other-prov-tab px-3 py-1.5 rounded-xl text-[11px] font-bold bg-gray-100 text-gray-700 hover:bg-gray-200 transition whitespace-nowrap">Prairies</button>
+                    <button type="button" data-prov="AT" class="other-prov-tab px-3 py-1.5 rounded-xl text-[11px] font-bold bg-gray-100 text-gray-700 hover:bg-gray-200 transition whitespace-nowrap">Atlantic</button>
+                    <button type="button" data-prov="US" class="other-prov-tab px-3 py-1.5 rounded-xl text-[11px] font-extrabold bg-red-50 text-brand-red border border-red-200 transition whitespace-nowrap">🇺🇸 US Soon</button>
+                </div>
+            </div>
+
+            <div id="other-cities-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5">
+                <!-- Populated dynamically -->
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ================================================================= -->
+    <!-- 4-COLUMN FOOTER -->
+    <!-- ================================================================= -->
+    <footer class="bg-white border-t border-gray-200 pt-12 pb-8 mt-auto">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-8 mb-10">
+                <div>
+                    <img src="LOGO.png" alt="Hotbeds" class="h-8 mb-3 object-contain" onerror="this.onerror=null; this.outerHTML='<span class=\'font-extrabold text-xl text-brand-text uppercase\'>Hot<span class=\'text-brand-red\'>beds</span>.ca</span>'">
+                    <p class="text-xs text-gray-500 leading-relaxed mb-3">
+                        Canadian hotel reservation platform with upfront CAD pricing, automatic Hot Beds Club enrollment, and city stays across Canada.
+                    </p>
+                    <a href="manage-booking.html" class="text-xs font-extrabold text-brand-red hover:underline">Manage Existing Booking &rarr;</a>
+                </div>
+                <div>
+                    <h5 class="text-xs font-extrabold uppercase tracking-widest text-brand-text mb-3">Major Canadian Hubs</h5>
+                    <ul class="space-y-2 text-xs text-gray-500 font-medium">
+                        <li><a href="city.html?city=Hamilton" class="hover:text-brand-red">Hamilton &amp; Burlington, ON</a></li>
+                        <li><a href="city.html?city=Toronto" class="hover:text-brand-red">Downtown Toronto, ON</a></li>
+                        <li><a href="city.html?city=Vancouver" class="hover:text-brand-red">Vancouver &amp; Whistler, BC</a></li>
+                        <li><a href="city.html?city=Calgary" class="hover:text-brand-red">Calgary &amp; Banff, AB</a></li>
+                        <li><a href="city.html?city=Montreal" class="hover:text-brand-red">Montreal &amp; Quebec City, QC</a></li>
+                        <li><a href="cities.html" class="text-brand-text font-bold hover:text-brand-red">View All Canadian Cities &rarr;</a></li>
+                    </ul>
+                </div>
+                <div>
+                    <h5 class="text-xs font-extrabold uppercase tracking-widest text-brand-text mb-3">Programs &amp; B2B</h5>
+                    <ul class="space-y-2 text-xs text-gray-500 font-medium">
+                        <li><a href="club.html" class="text-brand-red font-bold hover:underline">Hot Beds Club</a></li>
+                        <li><a href="corporate.html" class="hover:text-brand-red">Corporate &amp; Group Desk (5+ Rooms)</a></li>
+                        <li><a href="partners.html" class="hover:text-brand-red">Local Partner Network</a></li>
+                    </ul>
+                </div>
+                <div>
+                    <h5 class="text-xs font-extrabold uppercase tracking-widest text-brand-text mb-3">Legal &amp; Privacy</h5>
+                    <ul class="space-y-2 text-xs text-gray-500 font-medium">
+                        <li><a href="legal.html#privacy" class="hover:text-brand-red">Privacy &amp; Cookie Policy (PIPEDA)</a></li>
+                        <li><a href="legal.html#terms" class="hover:text-brand-red">Reservation Terms &amp; Conditions</a></li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="border-t border-gray-100 pt-6 flex flex-col sm:flex-row justify-between items-center gap-4 text-[11px] text-gray-400 font-medium">
+                <p>&copy; 2026 Hotbeds Inc. All rights reserved.</p>
+            </div>
+        </div>
+    </footer>
+
+    <!-- ================================================================= -->
+    <!-- CANADIAN CITY GUIDE ENGINE -->
+    <!-- ================================================================= -->
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+
+            // --- 2. DATES & NIGHT COUNTER ---
+            const checkinInput = document.getElementById('city-checkin');
+            const checkoutInput = document.getElementById('city-checkout');
+            const nightsBadge = document.getElementById('city-nights-badge');
+
+            const today = new Date();
+            const tomorrow = new Date();
+            tomorrow.setDate(today.getDate() + 1);
+            const fmt = (d) => d.toISOString().split('T')[0];
+
+            checkinInput.min = fmt(today);
+            checkoutInput.min = fmt(tomorrow);
+            checkinInput.value = fmt(today);
+            checkoutInput.value = fmt(tomorrow);
+
+            function getNightCount() {
+                const d1 = new Date(checkinInput.value);
+                const d2 = new Date(checkoutInput.value);
+                let diff = Math.round((d2 - d1) / (1000 * 60 * 60 * 24));
+                if (isNaN(diff) || diff <= 0) {
+                    const nextD = new Date(d1);
+                    nextD.setDate(nextD.getDate() + 1);
+                    checkoutInput.value = fmt(nextD);
+                    diff = 1;
+                }
+                if (diff > 30) {
+                    const maxD = new Date(d1);
+                    maxD.setDate(maxD.getDate() + 30);
+                    checkoutInput.value = fmt(maxD);
+                    diff = 30;
+                }
+                nightsBadge.textContent = `${diff} ${diff === 1 ? 'Night' : 'Nights'}`;
+                return diff;
+            }
+
+            // --- 3. CANADIAN CITY GUIDE DATABASE (editorial guide content; no inventory) ---
+            const CITY_DATABASE = {
+                'hamilton': {
+                    slug: 'Hamilton',
+                    name: 'Hamilton',
+                    fullLabel: 'Hamilton, ON',
+                    provinceName: 'Ontario',
+                    prov: 'ON',
+                    corridorBadge: 'Golden Horseshoe & QEW Highway Corridor',
+                    tagline: 'Strategic Golden Horseshoe business, sports, and convention hub linking Toronto and Niagara via the QEW, Highway 403, and GO Transit.',
+                    desc1: 'Positioned at the western tip of Lake Ontario, Hamilton is one of Ontario’s fastest-growing corporate, steel/manufacturing, healthcare, and entertainment hubs. Travelers booking through Hotbeds.ca enjoy immediate access to both the Centennial Parkway / QEW corridor and the Downtown King Street convention core.',
+                    desc2: 'Whether you are attending a Forge FC or Tiger-Cats match at Hamilton Stadium, visiting McMaster University and Innovation Park, or staging a regional project crew between Burlington and Niagara, Hamilton offers unbeatable nightly value compared to downtown Toronto.',
+                    highways: 'Direct Queen Elizabeth Way (QEW), Highway 403, Red Hill Valley Parkway (RHVP), and Lincoln M. Alexander Parkway (The Linc).',
+                    transit: 'West Harbour GO Station, Hamilton GO Centre, and Confederation GO hub with hourly Lakeshore West rail service to Union Station.',
+                    airport: 'John C. Munro Hamilton International Airport (YHM — 15 min drive) and Toronto Pearson International (YYZ — 40 min via Hwy 403/407).',
+                    business: 'Hamilton Convention Centre by Carmen’s, FirstOntario Concert Hall, Hamilton Stadium, and McMaster Innovation Park.',
+                    amenities: ['Hamilton Stadium Events', 'King William Restaurant Row', 'Bayfront Park & Pier 8', 'Royal Botanical Gardens', 'Dundas Peak & Waterfalls', 'Locke Street Cafes & Shops'],
+                    images: [
+                        'https://images.unsplash.com/photo-1517090504586-fde19ea6066f?auto=format&fit=crop&w=1000&q=80',
+                        'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=80',
+                        'https://images.unsplash.com/photo-1551882547-ff40c63fe5fa?auto=format&fit=crop&w=800&q=80',
+                        'https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=800&q=80'
+                    ],
+                },
+                'burlington': {
+                    slug: 'Burlington',
+                    name: 'Burlington',
+                    fullLabel: 'Burlington, ON',
+                    provinceName: 'Ontario',
+                    prov: 'ON',
+                    corridorBadge: 'Lake Ontario Waterfront & QEW / 403 Junction',
+                    tagline: 'Upscale lakeside dining, spa hospitality, and corporate business parks where the QEW, Highway 403, and Highway 407 meet.',
+                    desc1: 'Sitting directly on the north shore of Lake Ontario between Hamilton and Oakville, Burlington blends an acclaimed downtown waterfront promenade with major QEW corporate business parks.',
+                    desc2: 'Guests enjoy luxury lakefront stays at Spencer Smith Park, rapid commuter connections via three GO Transit stations, and minutes-away access to the Royal Botanical Gardens and Niagara Escarpment trails.',
+                    highways: 'Direct convergence of the Queen Elizabeth Way (QEW), Highway 403, and Highway 407 ETR express toll corridor.',
+                    transit: 'Burlington GO, Appleby GO, and Aldershot GO (VIA Rail + Lakeshore West GO train hub).',
+                    airport: '25 minutes to Hamilton International (YHM) and 35 minutes to Toronto Pearson (YYZ).',
+                    business: 'Burlington Performing Arts Centre, Burloak Corporate Park, and Downtown Lakeshore District.',
+                    amenities: ['Spencer Smith Waterfront Pier', 'Full-Service Lakefront Spas', 'Downtown Bistro & Patio Dining', 'Royal Botanical Gardens', 'Mount Nemo Escarpment', 'Mapleview Shopping Centre'],
+                    images: [
+                        'https://images.unsplash.com/photo-1582719508461-905c673771fd?auto=format&fit=crop&w=1000&q=80',
+                        'https://images.unsplash.com/photo-1578683010236-d716f9a3f461?auto=format&fit=crop&w=800&q=80',
+                        'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=80',
+                        'https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=800&q=80'
+                    ],
+                },
+                'oakville': {
+                    slug: 'Oakville',
+                    name: 'Oakville',
+                    fullLabel: 'Oakville, ON',
+                    provinceName: 'Ontario',
+                    prov: 'ON',
+                    corridorBadge: 'Halton Corporate Corridor & Harbourfront',
+                    tagline: 'Executive corporate parks, heritage harbourfront shops, and seamless QEW access just 30 minutes west of Downtown Toronto.',
+                    desc1: 'Oakville serves as a premier executive corridor in the Greater Toronto and Hamilton Area, home to national corporate headquarters, Sheridan College, and picturesque Lake Ontario harbours.',
+                    desc2: 'The South Service Road and QEW corridor give business travelers and tournament families effortless highway access, with dining and parking nearby.',
+                    highways: 'Queen Elizabeth Way (QEW), Highway 403, and Highway 407 ETR.',
+                    transit: 'Oakville GO (VIA Rail & Lakeshore West Express to Toronto Union in 28 minutes) and Bronte GO.',
+                    airport: '25 minutes to Toronto Pearson International Airport (YYZ).',
+                    business: 'South Service Corporate Corridor, Ford Oakville Campus, and Downtown Lakeshore Harbour.',
+                    amenities: ['Oakville Harbour & Yacht Club', 'Bronte Creek Provincial Park', 'Downtown Lakeshore Shops', 'Glen Abbey Golf Corridor', 'Chop Steakhouse Dining', 'Kerr Village Cafes'],
+                    images: [
+                        'https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=1000&q=80',
+                        'https://images.unsplash.com/photo-1582719508461-905c673771fd?auto=format&fit=crop&w=800&q=80',
+                        'https://images.unsplash.com/photo-1566665797739-1674de7a421a?auto=format&fit=crop&w=800&q=80',
+                        'https://images.unsplash.com/photo-1551882547-ff40c63fe5fa?auto=format&fit=crop&w=800&q=80'
+                    ],
+                },
+                'mississauga': {
+                    slug: 'Mississauga',
+                    name: 'Mississauga',
+                    fullLabel: 'Mississauga, ON',
+                    provinceName: 'Ontario',
+                    prov: 'ON',
+                    corridorBadge: 'YYZ Pearson Airport & Highway 401 Corporate Core',
+                    tagline: 'Canada’s busiest aviation and Fortune 500 corporate hub featuring all-suite hotels, Square One City Centre, and 6-highway connectivity.',
+                    desc1: 'Home to Toronto Pearson International Airport (YYZ) and more than 75 Fortune 500 Canadian headquarters, Mississauga is built for high-efficiency corporate travel, aviation layovers, and regional conventions.',
+                    desc2: 'The Airport Corporate Centre / Dixie corridor and downtown near Square One offer direct access to Highways 401, 403, 410, 427, and the QEW.',
+                    highways: 'Highways 401, 403, 407 ETR, 410, 427, and the Queen Elizabeth Way (QEW).',
+                    transit: 'UP Express (Pearson to Union Station in 25 mins), MiWay Transitway, and Cooksville / Port Credit GO.',
+                    airport: 'Immediate 5–10 minute access to Toronto Pearson International Airport (YYZ Terminals 1 & 3).',
+                    business: 'Airport Corporate Centre, The International Centre, Mississauga Convention Centre, and Square One.',
+                    amenities: ['Square One Luxury Shopping', 'Port Credit Waterfront Village', 'Paramount Fine Foods Arena', 'Celebration Square Events', 'Airport Shuttle Corridors', 'Executive Co-Working Hubs'],
+                    images: [
+                        'https://images.unsplash.com/photo-1566665797739-1674de7a421a?auto=format&fit=crop&w=1000&q=80',
+                        'https://images.unsplash.com/photo-1542314831-c6a4d14cdce8?auto=format&fit=crop&w=800&q=80',
+                        'https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=800&q=80',
+                        'https://images.unsplash.com/photo-1551882547-ff40c63fe5fa?auto=format&fit=crop&w=800&q=80'
+                    ],
+                },
+                'toronto': {
+                    slug: 'Toronto',
+                    name: 'Toronto',
+                    fullLabel: 'Toronto, ON',
+                    provinceName: 'Ontario',
+                    prov: 'ON',
+                    corridorBadge: 'Downtown Financial District, Union Station & Waterfront',
+                    tagline: 'Canada’s financial, entertainment, and convention capital anchored by Union Station, the PATH network, and iconic 5-star landmark hotels.',
+                    desc1: 'From Bay Street investment towers and the Metro Toronto Convention Centre to Scotiabank Arena, Rogers Centre, and King West dining, Downtown Toronto is Canada’s premier business and leisure destination.',
+                    desc2: 'The downtown core links directly into the indoor PATH pedestrian network and Union Station, letting you move effortlessly between Pearson Airport (via UP Express), boardrooms, and waterfront events.',
+                    highways: 'Gardiner Expressway, Don Valley Parkway (DVP), and Highway 401 / Highway 427 corridors.',
+                    transit: 'Union Station Multi-Modal Hub (TTC Subway, GO Transit Rail, UP Express Airport Train, and VIA Rail).',
+                    airport: 'Billy Bishop Toronto City Airport (YTZ — 8 min) and Toronto Pearson International (YYZ — 25 min on UP Express).',
+                    business: 'Financial District (Bay St), Metro Toronto Convention Centre (MTCC), Scotiabank Arena, and Rogers Centre.',
+                    amenities: ['CN Tower & Ripley’s Aquarium', 'Scotiabank Arena & Rogers Centre', 'Michelin-Starred King West Dining', 'Harbourfront Centre & Islands', 'Yorkville Luxury Shopping', 'Distillery Historic District'],
+                    images: [
+                        'https://images.unsplash.com/photo-1507992781348-310259076fe0?auto=format&fit=crop&w=1000&q=80',
+                        'https://images.unsplash.com/photo-1542314831-c6a4d14cdce8?auto=format&fit=crop&w=800&q=80',
+                        'https://images.unsplash.com/photo-1578683010236-d716f9a3f461?auto=format&fit=crop&w=800&q=80',
+                        'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=80'
+                    ],
+                },
+                'niagara-falls': {
+                    slug: 'Niagara-Falls',
+                    name: 'Niagara Falls',
+                    fullLabel: 'Niagara Falls, ON',
+                    provinceName: 'Ontario',
+                    prov: 'ON',
+                    corridorBadge: 'Fallsview Boulevard, Casino Resort & Winery Corridor',
+                    tagline: 'World-famous Fallsview resort towers, casino entertainment, indoor waterparks, and Niagara-on-the-Lake wine country.',
+                    desc1: 'Overlooking the American and Horseshoe Falls, Niagara Falls combines high-energy casino and concert entertainment on Fallsview Boulevard with award-winning VQA wineries across the Niagara Benchlands.',
+                    desc2: 'Stay steps from the brink of the Falls, with rooftop Fallsview dining and rapid QEW highway access back to Hamilton and Toronto.',
+                    highways: 'Queen Elizabeth Way (QEW), Highway 420 (direct to Fallsview Core), and Rainbow / Peace Bridge U.S. border crossings.',
+                    transit: 'WEGO Visitor Transit System and Niagara Falls GO / VIA Rail Station.',
+                    airport: 'Buffalo Niagara International (BUF — 35 min) and Hamilton International (YHM — 45 min via QEW).',
+                    business: 'Fallsview Casino Resort, OLG Stage, Scotiabank Convention Centre Niagara, and Clifton Hill.',
+                    amenities: ['Horseshoe Falls Promenade', 'Fallsview Casino & OLG Stage', 'Niagara Wine Route Tours', 'Clifton Hill Entertainment', 'Hornblower Niagara City Cruises', 'Whirlpool Aero Car & Golf'],
+                    images: [
+                        'https://images.unsplash.com/photo-1533094602577-198d3beab8ea?auto=format&fit=crop&w=1000&q=80',
+                        'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=80',
+                        'https://images.unsplash.com/photo-1582719508461-905c673771fd?auto=format&fit=crop&w=800&q=80',
+                        'https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=800&q=80'
+                    ],
+                },
+                'ottawa': {
+                    slug: 'Ottawa',
+                    name: 'Ottawa',
+                    fullLabel: 'Ottawa, ON',
+                    provinceName: 'Ontario',
+                    prov: 'ON',
+                    corridorBadge: 'Parliament Hill, Centretown & Kanata Tech Corridor',
+                    tagline: 'Canada’s national capital featuring downtown hotels steps from Parliament Hill, the Rideau Canal, and the Shaw Centre.',
+                    desc1: 'As the seat of the federal government, diplomatic missions, and the Kanata North technology park, Ottawa requires reliable executive hospitality with walk-to-Parliament convenience.',
+                    desc2: 'Stay in Centretown or the ByWard Market district for effortless access to federal ministries, the Shaw Convention Centre, and vibrant culinary bistros.',
+                    highways: 'Highway 417 (The Queensway), Highway 416, and interprovincial bridges to Gatineau, QC.',
+                    transit: 'OC Transpo O-Train Line 1 LRT (Parliament & Rideau Stations) and VIA Rail Ottawa Station.',
+                    airport: 'Ottawa Macdonald-Cartier International Airport (YOW — 18 min drive from Downtown).',
+                    business: 'Parliamentary Precinct, Shaw Centre, ByWard Market, and Kanata Tech Park.',
+                    amenities: ['Parliament Hill & Peace Tower', 'Rideau Canal UNESCO Skateway', 'ByWard Market Dining & Nightlife', 'National Gallery of Canada', 'Canadian Tire Centre Events', 'Nordik Spa-Nature Nearby'],
+                    images: [
+                        'https://images.unsplash.com/photo-1542314831-c6a4d14cdce8?auto=format&fit=crop&w=1000&q=80',
+                        'https://images.unsplash.com/photo-1551882547-ff40c63fe5fa?auto=format&fit=crop&w=800&q=80',
+                        'https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=800&q=80',
+                        'https://images.unsplash.com/photo-1578683010236-d716f9a3f461?auto=format&fit=crop&w=800&q=80'
+                    ],
+                },
+                'vancouver': {
+                    slug: 'Vancouver',
+                    name: 'Vancouver',
+                    fullLabel: 'Vancouver, BC',
+                    provinceName: 'British Columbia',
+                    prov: 'BC',
+                    corridorBadge: 'Coal Harbour, Canada Place & Pacific Rim Financial Core',
+                    tagline: 'Oceanfront 5-star luxury where glass downtown towers meet Coal Harbour, Stanley Park, and the North Shore mountains.',
+                    desc1: 'Framed by the Pacific Ocean and the Coast Mountains, downtown Vancouver is Western Canada’s gateway for Asia-Pacific commerce, cruise departures at Canada Place, and film production.',
+                    desc2: 'Downtown puts you near the harbour, the SkyTrain to YVR Airport, and the Canada Place cruise terminal.',
+                    highways: 'Trans-Canada Highway 1, Highway 99 (Sea-to-Sky to Whistler & south to U.S. border), and Lions Gate Bridge.',
+                    transit: 'Waterfront Station Hub (Canada Line SkyTrain to YVR in 26 mins, Expo Line, and SeaBus to North Vancouver).',
+                    airport: 'Vancouver International Airport (YVR) and Vancouver Harbour Flight Centre floatplane terminal.',
+                    business: 'Vancouver Convention Centre, Canada Place Cruise Terminal, BC Place, and Rogers Arena.',
+                    amenities: ['Canada Place & Coal Harbour', 'Stanley Park Seawall', 'Yaletown & Gastown Dining', 'Robson Street Luxury Retail', 'Granville Island Public Market', 'Capilano Suspension Bridge'],
+                    images: [
+                        'https://images.unsplash.com/photo-1559511260-66a654ae982a?auto=format&fit=crop&w=1000&q=80',
+                        'https://images.unsplash.com/photo-1512918728675-ed5a9ecdebfd?auto=format&fit=crop&w=800&q=80',
+                        'https://images.unsplash.com/photo-1578683010236-d716f9a3f461?auto=format&fit=crop&w=800&q=80',
+                        'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=80'
+                    ],
+                },
+                'victoria': {
+                    slug: 'Victoria',
+                    name: 'Victoria',
+                    fullLabel: 'Victoria, BC',
+                    provinceName: 'British Columbia',
+                    prov: 'BC',
+                    corridorBadge: 'Inner Harbour, Parliament Buildings & Vancouver Island',
+                    tagline: 'British Columbia’s coastal capital featuring Inner Harbour waterfront resorts, ocean whale watching, and heritage charm.',
+                    desc1: 'Situated on the southern tip of Vancouver Island, Victoria offers mild coastal weather year-round, a walkable Inner Harbour legislative core, and thriving Pacific Northwest culinary and craft scenes.',
+                    desc2: 'Ideal for provincial government travel, tech conferences, and coastal getaways with direct BC Ferries, floatplane, and Victoria International Airport connections.',
+                    highways: 'Patricia Bay Highway (Hwy 17 to Swartz Bay Ferry & YYJ Airport) and Trans-Canada Highway 1 (Malahat Corridor).',
+                    transit: 'BC Ferries (Swartz Bay to Tsawwassen), Harbour Air Floatplanes, and Clipper Ferry to Seattle.',
+                    airport: 'Victoria International Airport (YYJ — 28 min drive) and Inner Harbour Floatplane Terminal.',
+                    business: 'Victoria Conference Centre, BC Parliament Precinct, and Victoria Inner Harbour.',
+                    amenities: ['Inner Harbour Causeway', 'The Butchart Gardens', 'Government Street Shops', 'Chinatown & Fan Tan Alley', 'Ocean Whale Watching Tours', 'Fisherman’s Wharf'],
+                    images: [
+                        'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1000&q=80',
+                        'https://images.unsplash.com/photo-1559511260-66a654ae982a?auto=format&fit=crop&w=800&q=80',
+                        'https://images.unsplash.com/photo-1582719508461-905c673771fd?auto=format&fit=crop&w=800&q=80',
+                        'https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=800&q=80'
+                    ],
+                },
+                'whistler': {
+                    slug: 'Whistler',
+                    name: 'Whistler',
+                    fullLabel: 'Whistler, BC',
+                    provinceName: 'British Columbia',
+                    prov: 'BC',
+                    corridorBadge: 'Sea-to-Sky Highway 99 & Whistler Blackcomb Gondola Base',
+                    tagline: 'North America’s premier four-season alpine resort village with ski-in/ski-out suites, heated mountain pools, and Nordic spas.',
+                    desc1: 'Just 90 minutes north of Vancouver along the scenic Sea-to-Sky Highway 99, Whistler Village offers pedestrian-only alpine streets at the base of Whistler and Blackcomb mountains.',
+                    desc2: 'Whether booking for winter powder skiing, summer mountain biking and championship golf, or executive retreats, the village places you steps from the gondolas.',
+                    highways: 'Sea-to-Sky Highway 99 connecting Horseshoe Bay / Vancouver to Whistler and Pemberton.',
+                    transit: 'Pedestrian-only Whistler Village Stroll, Whistler Transit System, and YVR Skylynx luxury coach.',
+                    airport: 'Vancouver International Airport (YVR — 2 hr scenic drive) and Whistler Green Lake Heliport.',
+                    business: 'Whistler Conference Centre, Whistler Village Base, and Upper Village Luxury Resort Zone.',
+                    amenities: ['Peak 2 Peak Gondola', 'Scandinave Spa Whistler', 'Whistler Mountain Bike Park', 'Village Apres-Ski & Fine Dining', 'Audain Art Museum', 'Championship Alpine Golf'],
+                    images: [
+                        'https://images.unsplash.com/photo-1512918728675-ed5a9ecdebfd?auto=format&fit=crop&w=1000&q=80',
+                        'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=800&q=80',
+                        'https://images.unsplash.com/photo-1559511260-66a654ae982a?auto=format&fit=crop&w=800&q=80',
+                        'https://images.unsplash.com/photo-1578683010236-d716f9a3f461?auto=format&fit=crop&w=800&q=80'
+                    ],
+                },
+                'kelowna': {
+                    slug: 'Kelowna',
+                    name: 'Kelowna',
+                    fullLabel: 'Kelowna, BC',
+                    provinceName: 'British Columbia',
+                    prov: 'BC',
+                    corridorBadge: 'Okanagan Valley, Highway 97 & Lakefront Wine Country',
+                    tagline: 'Sun-drenched Okanagan Lakefront resorts, estate wineries, championship golf courses, and booming interior BC commerce.',
+                    desc1: 'Centered on the shores of Okanagan Lake, Kelowna is the economic and resort heart of British Columbia’s Southern Interior, surrounded by over 40 world-class vineyards and orchards.',
+                    desc2: 'The waterfront and Highway 97 corridor put you near the marina, estate wineries, Kelowna International Airport (YLW), and UBC Okanagan.',
+                    highways: 'Highway 97 (Okanagan Corridor), Highway 97C (Okanagan Connector to Merritt/Vancouver), and Highway 33.',
+                    transit: 'Kelowna Regional Transit and rapid shuttle links along the Harvey Avenue (Hwy 97) artery.',
+                    airport: 'Kelowna International Airport (YLW — 15 min drive from Downtown Waterfront).',
+                    business: 'Downtown Kelowna Cultural & Marina District, Prospera Place Arena, and Landmark Tech District.',
+                    amenities: ['Okanagan Lake Waterfront Park', 'Mission Hill & Estate Wineries', 'Knox Mountain Park Views', 'Championship Golf Courses', 'Downtown Craft Breweries', 'Big White Ski Resort Nearby'],
+                    images: [
+                        'https://images.unsplash.com/photo-1578683010236-d716f9a3f461?auto=format&fit=crop&w=1000&q=80',
+                        'https://images.unsplash.com/photo-1559511260-66a654ae982a?auto=format&fit=crop&w=800&q=80',
+                        'https://images.unsplash.com/photo-1582719508461-905c673771fd?auto=format&fit=crop&w=800&q=80',
+                        'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=80'
+                    ],
+                },
+                'calgary': {
+                    slug: 'Calgary',
+                    name: 'Calgary',
+                    fullLabel: 'Calgary, AB',
+                    provinceName: 'Alberta',
+                    prov: 'AB',
+                    corridorBadge: 'Downtown Beltline, BMO Convention Centre & Hwy 1 Gateway',
+                    tagline: 'Alberta’s corporate energy and convention powerhouse with direct Rockies access.',
+                    desc1: 'Calgary combines a high-density downtown corporate core (connected by the indoor +15 Skywalk network) with the newly expanded BMO Centre at Stampede Park and vibrant Beltline dining.',
+                    desc2: 'Downtown stays put you within minutes of the BMO Centre, the Saddledome, and the Beltline’s restaurants — with Banff an hour west when the work is done.',
+                    highways: 'Trans-Canada Highway 1 (direct west to Banff), Deerfoot Trail (QEII Highway 2 to Edmonton), and Stoney Trail Ring Road.',
+                    transit: 'Calgary CTrain LRT (Free Fare Zone along 7th Avenue Downtown) and regional Rockies express coaches.',
+                    airport: 'Calgary International Airport (YYC — 20 min drive via Deerfoot Trail).',
+                    business: 'BMO Centre at Stampede Park, Calgary Telus Convention Centre, Stephen Avenue Core, and Saddledome.',
+                    amenities: ['Stephen Avenue Walk & Calgary Tower', '17th Ave & Beltline Dining', 'Stampede Park & BMO Centre', 'Prince’s Island Park & Bow River', 'Plus-15 Indoor Skywalk Network', '60-Min Gateway to Banff'],
+                    images: [
+                        'https://images.unsplash.com/photo-1569683795645-b62e50fbf103?auto=format&fit=crop&w=1000&q=80',
+                        'https://images.unsplash.com/photo-1578683010236-d716f9a3f461?auto=format&fit=crop&w=800&q=80',
+                        'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=80',
+                        'https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=800&q=80'
+                    ],
+                },
+                'banff': {
+                    slug: 'Banff',
+                    name: 'Banff & Canmore',
+                    fullLabel: 'Banff, AB',
+                    provinceName: 'Alberta',
+                    prov: 'AB',
+                    corridorBadge: 'Banff National Park, Bow Valley & Trans-Canada Hwy 1',
+                    tagline: 'Iconic Canadian Rockies alpine resorts, thermal mountain hot springs, and turquoise glacial lakes in Banff and Canmore.',
+                    desc1: 'Located 75 minutes west of Calgary along the Trans-Canada Highway, Banff and neighbouring Canmore offer world-renowned mountain hospitality inside and adjacent to Banff National Park.',
+                    desc2: 'Experience panoramic Sulphur Mountain views, alpine spas, ski access to Sunshine Village, Mount Norquay, and Lake Louise, and vibrant Banff Avenue dining.',
+                    highways: 'Trans-Canada Highway 1 and the Icefields Parkway (Highway 93 North to Lake Louise & Jasper).',
+                    transit: 'Roam Public Transit (linking Canmore, Banff Avenue, Sulphur Mountain Gondola, and Lake Louise).',
+                    airport: 'Calgary International Airport (YYC — 85 min scenic highway drive via direct Banff Airporter shuttle).',
+                    business: 'Banff Centre for Arts & Creativity, Sulphur Mountain Resort Zone, and Downtown Banff Avenue.',
+                    amenities: ['Banff Gondola & Sulphur Mountain', 'Banff Upper Hot Springs', 'Lake Louise & Moraine Lake', 'Sunshine Village & Mt. Norquay Ski', 'Canmore Three Sisters Peaks', 'Bow Falls & Fairmont Golf'],
+                    images: [
+                        'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1000&q=80',
+                        'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=800&q=80',
+                        'https://images.unsplash.com/photo-1512918728675-ed5a9ecdebfd?auto=format&fit=crop&w=800&q=80',
+                        'https://images.unsplash.com/photo-1578683010236-d716f9a3f461?auto=format&fit=crop&w=800&q=80'
+                    ],
+                },
+                'edmonton': {
+                    slug: 'Edmonton',
+                    name: 'Edmonton',
+                    fullLabel: 'Edmonton, AB',
+                    provinceName: 'Alberta',
+                    prov: 'AB',
+                    corridorBadge: 'ICE District, Jasper Avenue Core & QEII Corridor',
+                    tagline: 'Alberta’s capital city anchored by Rogers Place & the ICE District, the Legislature precinct, and North America’s largest entertainment mall.',
+                    desc1: 'Edmonton serves as the governmental, petrochemical, academic (University of Alberta), and sports hub of Northern Alberta, anchored by the modern ICE District and Jasper Avenue financial core.',
+                    desc2: 'Executive travelers enjoy downtown hotels with rapid access to the Anthony Henday and Whitemud industrial corridors.',
+                    highways: 'Queen Elizabeth II Highway (Hwy 2 to Calgary), Yellowhead Highway 16 (Trans-Canada), and Anthony Henday Drive (Hwy 216).',
+                    transit: 'Edmonton ETS LRT (Capital, Metro, and Valley Lines connecting Downtown, ICE District, and Southgate).',
+                    airport: 'Edmonton International Airport (YEG — 26 min drive south via QEII Highway 2).',
+                    business: 'Rogers Place & ICE District, Edmonton Convention Centre, Alberta Legislature, and West Edmonton Corridor.',
+                    amenities: ['Rogers Place & ICE District', 'North Saskatchewan River Valley', 'West Edmonton Mall Entertainment', 'Old Strathcona & Whyte Ave', 'Alberta Legislature Grounds', 'Royal Alberta Museum'],
+                    images: [
+                        'https://images.unsplash.com/photo-1564501049412-61c2a3083791?auto=format&fit=crop&w=1000&q=80',
+                        'https://images.unsplash.com/photo-1569683795645-b62e50fbf103?auto=format&fit=crop&w=800&q=80',
+                        'https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=800&q=80',
+                        'https://images.unsplash.com/photo-1551882547-ff40c63fe5fa?auto=format&fit=crop&w=800&q=80'
+                    ],
+                },
+                'montreal': {
+                    slug: 'Montreal',
+                    name: 'Montreal',
+                    fullLabel: 'Montreal, QC',
+                    provinceName: 'Quebec',
+                    prov: 'QC',
+                    corridorBadge: 'Golden Square Mile, Old Montreal & Downtown Core',
+                    tagline: 'European sophistication, 5-star heritage mansions, world-renowned culinary artistry, and international aerospace and AI business hubs.',
+                    desc1: 'Montreal blends Old World European architecture in Vieux-Montréal with the luxury shops and corporate towers of the Golden Square Mile along Sainte-Catherine and Sherbrooke streets.',
+                    desc2: 'Connected by the 32-kilometre RESO Underground City, downtown offers effortless year-round access to the Palais des congrès, Bell Centre, and McGill University.',
+                    highways: 'Autoroutes 15, 20, 40 (Trans-Canada), and Autoroute 10 via the Samuel De Champlain Bridge.',
+                    transit: 'STM Montreal Metro (Green & Orange Lines), REM Light Rail, and Gare Centrale (VIA Rail & Amtrak).',
+                    airport: 'Montréal-Pierre Elliott Trudeau International Airport (YUL — 20 min drive from Downtown).',
+                    business: 'Palais des congrès de Montréal, Bell Centre, Golden Square Mile, and Old Port Quarter.',
+                    amenities: ['Old Montreal & Notre-Dame Basilica', 'Golden Square Mile Luxury Dining', 'Mount Royal Park & Belvedere', 'Bell Centre Concerts & Hockey', 'RESO Underground Pedestrian City', 'Plateau Mont-Royal Bistros'],
+                    images: [
+                        'https://images.unsplash.com/photo-1519178614-68673b201f36?auto=format&fit=crop&w=1000&q=80',
+                        'https://images.unsplash.com/photo-1551882547-ff40c63fe5fa?auto=format&fit=crop&w=800&q=80',
+                        'https://images.unsplash.com/photo-1578683010236-d716f9a3f461?auto=format&fit=crop&w=800&q=80',
+                        'https://images.unsplash.com/photo-1542314831-c6a4d14cdce8?auto=format&fit=crop&w=800&q=80'
+                    ],
+                },
+                'quebec-city': {
+                    slug: 'Quebec-City',
+                    name: 'Quebec City',
+                    fullLabel: 'Quebec City, QC',
+                    provinceName: 'Quebec',
+                    prov: 'QC',
+                    corridorBadge: 'Old Quebec UNESCO District & Parliament Hill',
+                    tagline: 'North America’s only walled city north of Mexico, offering cobblestone French charm, St. Lawrence River views, and Parliament Hill suites.',
+                    desc1: 'Perched atop Cap Diamant overlooking the St. Lawrence River, Quebec City combines a UNESCO World Heritage Old Town with modern convention facilities and provincial government ministries.',
+                    desc2: 'Walk from your hotel to Petit-Champlain bistros, the Plains of Abraham, and the Québec City Convention Centre.',
+                    highways: 'Autoroute 20 (Trans-Canada South Shore), Autoroute 40 (North Shore to Montreal), and Autoroute 73.',
+                    transit: 'Gare du Palais (VIA Rail & Orléans Express Terminal) and RTC Métrobus corridors.',
+                    airport: 'Québec City Jean Lesage International Airport (YQB — 20 min drive).',
+                    business: 'Québec City Convention Centre, National Assembly (Parliament Hill), and Cruise Terminal.',
+                    amenities: ['Old Quebec Ramparts & Citadel', 'Quartier Petit-Champlain', 'Dufferin Terrace & River Views', 'Plains of Abraham Park', 'Grande Allée Patios & Dining', 'Montmorency Falls Nearby'],
+                    images: [
+                        'https://images.unsplash.com/photo-1551882547-ff40c63fe5fa?auto=format&fit=crop&w=1000&q=80',
+                        'https://images.unsplash.com/photo-1519178614-68673b201f36?auto=format&fit=crop&w=800&q=80',
+                        'https://images.unsplash.com/photo-1542314831-c6a4d14cdce8?auto=format&fit=crop&w=800&q=80',
+                        'https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=800&q=80'
+                    ],
+                },
+                'winnipeg': {
+                    slug: 'Winnipeg',
+                    name: 'Winnipeg',
+                    fullLabel: 'Winnipeg, MB',
+                    provinceName: 'Manitoba',
+                    prov: 'PR',
+                    corridorBadge: 'The Forks, Broadway Avenue & Exchange District',
+                    tagline: 'Central Canada’s transportation, agribusiness, and cultural hub featuring chateau-style spas, The Forks riverwalk, and RBC Convention Centre.',
+                    desc1: 'Located at the historic confluence of the Red and Assiniboine rivers, downtown Winnipeg connects grand railway-era architecture on Broadway with the Exchange District and True North Square.',
+                    desc2: 'Stay downtown for walk-to-meeting convenience near Union Station, the RBC Convention Centre, and Canada Life Centre.',
+                    highways: 'Trans-Canada Highway 1, Perimeter Highway 100/101, and Highway 75 (south to U.S. border).',
+                    transit: 'Winnipeg Union Station (VIA Rail) and BLUE Rapid Transit.',
+                    airport: 'Winnipeg James Armstrong Richardson International Airport (YWG — 15 min drive from Downtown).',
+                    business: 'RBC Convention Centre Winnipeg, Canada Life Centre, True North Square, and Richardson Innovation Hub.',
+                    amenities: ['The Forks Market & Riverwalk', 'Canadian Museum for Human Rights', 'Ten Spa & Turkish Hammam', 'Historic Exchange District', 'Canada Life Centre Jets Games', 'Assiniboine Park & Leaf'],
+                    images: [
+                        'https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=1000&q=80',
+                        'https://images.unsplash.com/photo-1566665797739-1674de7a421a?auto=format&fit=crop&w=800&q=80',
+                        'https://images.unsplash.com/photo-1551882547-ff40c63fe5fa?auto=format&fit=crop&w=800&q=80',
+                        'https://images.unsplash.com/photo-1578683010236-d716f9a3f461?auto=format&fit=crop&w=800&q=80'
+                    ],
+                },
+                'saskatoon': {
+                    slug: 'Saskatoon',
+                    name: 'Saskatoon',
+                    fullLabel: 'Saskatoon, SK',
+                    provinceName: 'Saskatchewan',
+                    prov: 'PR',
+                    corridorBadge: 'South Saskatchewan Riverfront & Yellowhead Corridor',
+                    tagline: 'The "Paris of the Prairies" featuring scenic riverfront trails, the Remai Modern museum, and Saskatchewan’s resource and university core.',
+                    desc1: 'Spanning eight bridges across the South Saskatchewan River, Saskatoon is a vibrant hub for potash, agriculture, biotechnology (Innovation Place), and culinary innovation.',
+                    desc2: 'Downtown along the Meewasin Valley riverfront offers walk-to-meeting convenience and rapid access to Highway 11 and Highway 16.',
+                    highways: 'Yellowhead Highway 16 (Trans-Canada), Highway 11 (Louis Riel Trail to Regina), and Circle Drive.',
+                    transit: 'Saskatoon Transit Downtown Terminal and VIA Rail Saskatoon Station.',
+                    airport: 'Saskatoon John G. Diefenbaker International Airport (YXE — 12 min drive from Downtown).',
+                    business: 'TCU Place Convention Centre, SaskTel Centre, University of Saskatchewan, and Innovation Place.',
+                    amenities: ['Meewasin Valley River Trails', 'Remai Modern Art Museum', 'Riversdale & Broadway Dining', 'SaskTel Centre Concerts', 'Wanuskewin Heritage Park', 'Prairie River Cruises'],
+                    images: [
+                        'https://images.unsplash.com/photo-1566665797739-1674de7a421a?auto=format&fit=crop&w=1000&q=80',
+                        'https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=800&q=80',
+                        'https://images.unsplash.com/photo-1564501049412-61c2a3083791?auto=format&fit=crop&w=800&q=80',
+                        'https://images.unsplash.com/photo-1551882547-ff40c63fe5fa?auto=format&fit=crop&w=800&q=80'
+                    ],
+                },
+                'halifax': {
+                    slug: 'Halifax',
+                    name: 'Halifax',
+                    fullLabel: 'Halifax, NS',
+                    provinceName: 'Nova Scotia',
+                    prov: 'AT',
+                    corridorBadge: 'Queen’s Marque Waterfront, Harbourwalk & Citadel Core',
+                    tagline: 'Atlantic Canada’s oceanfront capital featuring the new Queen’s Marque luxury district, historic harbour boardwalks, and coastal dining.',
+                    desc1: 'Halifax anchors Atlantic Canada’s maritime, defence, ocean-tech, and university economy along one of the world’s deepest natural harbours and longest continuous downtown boardwalks.',
+                    desc2: 'Lower Water Street in the Queen’s Marque district puts you steps from the Halifax Convention Centre and Citadel Hill.',
+                    highways: 'Highway 102 (Airport & Trans-Canada link), Highway 103 (South Shore), and Macdonald / MacKay Harbour Bridges.',
+                    transit: 'Halifax Transit Alderney & Woodside Harbour Ferries and VIA Rail Ocean Terminal.',
+                    airport: 'Halifax Stanfield International Airport (YHZ — 28 min drive via Highway 102).',
+                    business: 'Halifax Convention Centre, Queen’s Marque District, Scotiabank Centre, and COVE Ocean Hub.',
+                    amenities: ['4km Halifax Waterfront Boardwalk', 'Queen’s Marque Luxury District', 'Halifax Citadel National Historic Site', 'Maritime Museum of the Atlantic', 'Peggy’s Cove Coastal Drives', 'Alexander Keith’s Historic Brewery'],
+                    images: [
+                        'https://images.unsplash.com/photo-1507992781348-310259076fe0?auto=format&fit=crop&w=1000&q=80',
+                        'https://images.unsplash.com/photo-1564501049412-61c2a3083791?auto=format&fit=crop&w=800&q=80',
+                        'https://images.unsplash.com/photo-1582719508461-905c673771fd?auto=format&fit=crop&w=800&q=80',
+                        'https://images.unsplash.com/photo-1578683010236-d716f9a3f461?auto=format&fit=crop&w=800&q=80'
+                    ],
+                }
+            };
+
+            // --- 4. RESOLVE ACTIVE CITY FROM URL (`?city=...` or `?name=...`) ---
+            const urlParams = new URLSearchParams(window.location.search);
+            const rawParam = (urlParams.get('city') || urlParams.get('name') || 'Hamilton').split(',')[0].trim().toLowerCase().replace(/\s+/g, '-');
+
+            let activeCityKey = 'hamilton';
+            if (CITY_DATABASE[rawParam]) {
+                activeCityKey = rawParam;
+            } else {
+                const match = Object.keys(CITY_DATABASE).find(k => rawParam.includes(k) || k.includes(rawParam));
+                if (match) activeCityKey = match;
+            }
+
+            // Populate Quick City Dropdown
+            const quickCitySelect = document.getElementById('quick-city-select');
+            Object.entries(CITY_DATABASE).forEach(([key, c]) => {
+                const opt = document.createElement('option');
+                opt.value = key;
+                opt.textContent = c.fullLabel;
+                if (key === activeCityKey) opt.selected = true;
+                quickCitySelect.appendChild(opt);
+            });
+
+            // --- 5. MASTER RENDER FUNCTION FOR ANY SELECTED CITY ---
+            function renderCityPage(cityKey) {
+                activeCityKey = cityKey;
+                const city = CITY_DATABASE[cityKey] || CITY_DATABASE['hamilton'];
+                getNightCount();
+
+                // Update URL cleanly without reloading
+                const newUrl = `${window.location.pathname}?city=${encodeURIComponent(city.slug)}`;
+                window.history.replaceState({ path: newUrl }, '', newUrl);
+
+                document.title = `${city.fullLabel} Hotel Guide & Highways — Hotbeds.ca`;
+                quickCitySelect.value = cityKey;
+                document.getElementById('region-select').value = city.prov;
+
+                // Breadcrumbs & Hero Text
+                document.getElementById('crumb-province').textContent = city.provinceName;
+                document.getElementById('crumb-city').textContent = city.fullLabel;
+                document.getElementById('city-corridor-badge').textContent = city.corridorBadge;
+                document.getElementById('city-title').textContent = `${city.name}, ${city.provinceName}`;
+                document.getElementById('city-tagline').textContent = city.tagline;
+
+                const searchUrl = `results.html?destination=${encodeURIComponent(city.fullLabel)}&checkin=${checkinInput.value}&checkout=${checkoutInput.value}&guests=${document.getElementById('city-guests').value}`;
+                document.getElementById('hero-search-city-btn').href = searchUrl;
+                document.getElementById('section-all-results-link').href = searchUrl;
+                document.getElementById('sidebar-dest-input').value = city.fullLabel;
+
+                document.querySelectorAll('.city-name-inline').forEach(el => {
+                    el.textContent = city.name;
+                });
+
+                // Bento Photos
+                const imgs = city.images;
+                document.getElementById('city-img-1').src = imgs[0];
+                document.getElementById('city-img-2').src = imgs[1] || imgs[0];
+                document.getElementById('city-img-3').src = imgs[2] || imgs[0];
+                document.getElementById('city-img-4').src = imgs[3] || imgs[0];
+                document.getElementById('city-img-caption').textContent = `${city.fullLabel} — City Guide`;
+                document.getElementById('city-bento-highway-tag').textContent = city.highways;
+
+                // Overview, Highways & Transit
+                document.getElementById('overview-heading').textContent = `About Staying in ${city.name}`;
+                document.getElementById('overview-prov-pill').textContent = `Province: ${city.prov}`;
+                document.getElementById('city-description-p1').textContent = city.desc1;
+                document.getElementById('city-description-p2').textContent = city.desc2;
+                document.getElementById('city-highways-text').textContent = city.highways;
+                document.getElementById('city-transit-text').textContent = city.transit;
+                document.getElementById('city-airport-text').textContent = city.airport;
+                document.getElementById('city-business-text').textContent = city.business;
+
+                // City Amenities Grid
+                const amenitiesGrid = document.getElementById('city-amenities-grid');
+                amenitiesGrid.innerHTML = '';
+                city.amenities.forEach(item => {
+                    const div = document.createElement('div');
+                    div.className = 'flex items-center gap-2.5 p-3 rounded-xl bg-gray-50 border border-gray-200/80 text-xs font-bold text-brand-text';
+                    div.innerHTML = `<span class="w-5 h-5 rounded-full bg-red-50 text-brand-red flex items-center justify-center text-[10px] font-black shrink-0">✓</span> <span>${item}</span>`;
+                    amenitiesGrid.appendChild(div);
+                });
+
+                renderTopCityPills(city.prov);
+            }
+
+            // Top Header City Pills
+            function renderTopCityPills(provCode) {
+                const container = document.getElementById('city-pills-container');
+                container.innerHTML = '';
+                const allCities = Object.entries(CITY_DATABASE);
+                const prioritized = [
+                    ...allCities.filter(([_, c]) => c.prov === provCode),
+                    ...allCities.filter(([_, c]) => c.prov !== provCode)
+                ].slice(0, 9);
+
+                prioritized.forEach(([key, c]) => {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    const isCurrent = key === activeCityKey;
+                    btn.className = isCurrent
+                        ? 'px-3 py-1 rounded-full bg-brand-red text-white text-xs font-extrabold whitespace-nowrap shadow-sm'
+                        : 'px-3 py-1 rounded-full bg-white border border-gray-200 text-xs font-semibold text-gray-700 hover:text-brand-red hover:border-brand-red transition whitespace-nowrap shadow-sm';
+                    btn.textContent = c.fullLabel;
+                    btn.addEventListener('click', () => {
+                        renderCityPage(key);
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                    });
+                    container.appendChild(btn);
+                });
+            }
+
+            // Bottom "Explore Other Canadian Cities + US Soon" Grid
+            function renderOtherCitiesGrid(filterProv = 'ALL') {
+                const grid = document.getElementById('other-cities-grid');
+                grid.innerHTML = '';
+
+                if (filterProv === 'US') {
+                    const usHubs = [
+                        { name: 'New York City, NY', sub: 'Midtown & SoHo' },
+                        { name: 'Miami, FL', sub: 'South Beach & Brickell' },
+                        { name: 'Las Vegas, NV', sub: 'The Strip & Convention' },
+                        { name: 'Chicago, IL', sub: 'The Loop & River North' },
+                        { name: 'Los Angeles, CA', sub: 'Downtown & Santa Monica' },
+                        { name: 'Orlando, FL', sub: 'Resort & Theme Park Hub' }
+                    ];
+                    usHubs.forEach(u => {
+                        const div = document.createElement('div');
+                        div.className = 'bg-slate-900 text-white rounded-xl p-3.5 border border-gray-800 flex flex-col justify-between';
+                        div.innerHTML = `
+                            <div>
+                                <span class="text-[9px] font-black uppercase text-brand-red block">🇺🇸 Launching Soon</span>
+                                <h4 class="text-xs font-black mt-0.5">${u.name}</h4>
+                                <p class="text-[10px] text-gray-400">${u.sub}</p>
+                            </div>
+                            <a href="cities.html" class="text-[10px] font-extrabold text-red-300 hover:underline uppercase mt-2 inline-block">Join Waitlist &rarr;</a>
+                        `;
+                        grid.appendChild(div);
+                    });
+                    return;
+                }
+
+                const entries = Object.entries(CITY_DATABASE).filter(([_, c]) => filterProv === 'ALL' || c.prov === filterProv);
+                entries.slice(0, 12).forEach(([key, c]) => {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'text-left bg-white hover:border-brand-red rounded-xl p-3.5 border border-gray-200 shadow-soft transition flex flex-col justify-between group';
+                    btn.innerHTML = `
+                        <div>
+                            <span class="text-[9px] font-extrabold uppercase text-brand-red">${c.provinceName}</span>
+                            <h4 class="text-xs font-black text-brand-text group-hover:text-brand-red transition mt-0.5">${c.fullLabel}</h4>
+                        </div>
+                        <span class="text-[10px] font-bold text-gray-400 mt-1.5 block">Open City Guide &rarr;</span>
+                    `;
+                    btn.addEventListener('click', () => {
+                        renderCityPage(key);
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                    });
+                    grid.appendChild(btn);
+                });
+            }
+
+            // Events
+            quickCitySelect.addEventListener('change', (e) => renderCityPage(e.target.value));
+            checkinInput.addEventListener('change', () => renderCityPage(activeCityKey));
+            checkoutInput.addEventListener('change', () => renderCityPage(activeCityKey));
+
+            document.getElementById('region-select').addEventListener('change', (e) => {
+                const prov = e.target.value;
+                const firstInProv = Object.keys(CITY_DATABASE).find(k => CITY_DATABASE[k].prov === prov);
+                if (firstInProv) renderCityPage(firstInProv);
+            });
+
+            document.querySelectorAll('.other-prov-tab').forEach(tab => {
+                tab.addEventListener('click', (e) => {
+                    const prov = e.currentTarget.getAttribute('data-prov');
+                    document.querySelectorAll('.other-prov-tab').forEach(t => {
+                        t.className = t.getAttribute('data-prov') === 'US'
+                            ? 'other-prov-tab px-3 py-1.5 rounded-xl text-[11px] font-extrabold bg-red-50 text-brand-red border border-red-200 transition whitespace-nowrap'
+                            : 'other-prov-tab px-3 py-1.5 rounded-xl text-[11px] font-bold bg-gray-100 text-gray-700 hover:bg-gray-200 transition whitespace-nowrap';
+                    });
+                    e.currentTarget.className = 'other-prov-tab px-3 py-1.5 rounded-xl text-[11px] font-extrabold bg-brand-text text-white transition whitespace-nowrap';
+                    renderOtherCitiesGrid(prov);
+                });
+            });
+
+            // Initial Render
+            renderCityPage(activeCityKey);
+            renderOtherCitiesGrid('ALL');
+
+        });
+    </script>
+</body>
+</html>

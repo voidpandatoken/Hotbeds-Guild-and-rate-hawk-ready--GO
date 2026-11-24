@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<!--
+  RATEHAWK-READY VERSION — built 2026-11-13 from the mockup (edited/legal.html, untouched).
+  This page states the terms that govern bookings: the Alberta consumer
+  protection disclosures, the reservation terms, the taxes and fees
+  disclosure, the privacy policy, the membership rules, and the browser
+  data policy. It claims no supplier agreement, no payment processor,
+  and no registration that does not exist yet, and it shows no tax
+  rates — taxes are itemized at checkout for each booking.
+  No backend endpoint is called from this page. The only script is the
+  scroll-spy that highlights the section being read.
+  NOTE: the statutory and privacy content should be reviewed by
+  Gordon's lawyer before this page goes live.
+-->
+<html lang="en" class="scroll-smooth overflow-x-hidden max-w-[100vw]">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Legal, Privacy &amp; Compliance Hub | Hotbeds.ca (Hotbeds Inc.)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            red: '#e63946',
+                            redDark: '#c92a37',
+                            light: '#f8fafc',
+                            white: '#ffffff',
+                            text: '#0f172a',
+                            muted: '#64748b'
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'Segoe UI', 'Roboto', 'sans-serif'],
+                    },
+                    boxShadow: {
+                        'soft': '0 4px 20px rgba(0, 0, 0, 0.05)',
+                        'soft-lg': '0 10px 30px rgba(0, 0, 0, 0.09)',
+                        'soft-xl': '0 20px 40px rgba(0, 0, 0, 0.14)',
+                    }
+                }
+            }
+        }
+
+        // Global Mobile Menu Controller (44x44px tap button & ☰ to ✕ swap)
+        window.toggleMobileMenu = function(forceClose = false) {
+            const menu = document.getElementById('mobile-menu');
+            const openIcon = document.getElementById('menu-icon-open');
+            const closeIcon = document.getElementById('menu-icon-close');
+            const btn = document.getElementById('mobile-menu-btn');
+            if (!menu) return;
+
+            const isHidden = menu.classList.contains('hidden');
+            if (forceClose || !isHidden) {
+                menu.classList.add('hidden');
+                if (openIcon) openIcon.classList.remove('hidden');
+                if (closeIcon) closeIcon.classList.add('hidden');
+                if (btn) btn.setAttribute('aria-expanded', 'false');
+            } else {
+                menu.classList.remove('hidden');
+                if (openIcon) openIcon.classList.add('hidden');
+                if (closeIcon) closeIcon.classList.remove('hidden');
+                if (btn) btn.setAttribute('aria-expanded', 'true');
+            }
+        };
+    </script>
+
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+
+    <style>
+        html, body {
+            max-width: 100vw;
+            overflow-x: hidden;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+        }
+
+        .hide-scrollbar::-webkit-scrollbar { display: none; }
+        .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        /* Scroll Margin for Sticky Header + Mobile Anchor Bar */
+        section[id] {
+            scroll-margin-top: 150px;
+        }
+
+        /* Active TOC Item Styling */
+        .toc-link.active {
+            background-color: #fef2f2;
+            color: #e63946;
+            border-left-color: #e63946;
+            font-weight: 800;
+        }
+
+        .mobile-toc-pill.active {
+            background-color: #e63946;
+            color: #ffffff;
+            border-color: #e63946;
+        }
+
+        /* Print Styles for Alberta CPA Statutory Contract Retention */
+        @media print {
+            header, footer, #toc-sidebar, #mobile-toc-bar, .no-print {
+                display: none !important;
+            }
+            body {
+                background-color: #ffffff !important;
+                color: #000000 !important;
+            }
+            main {
+                max-width: 100% !important;
+                padding: 0 !important;
+                margin: 0 !important;
+            }
+            .legal-card {
+                box-shadow: none !important;
+                border: 1px solid #cbd5e1 !important;
+                break-inside: avoid;
+                margin-bottom: 24px !important;
+            }
+        }
+    </style>
+</head>
+<body class="text-brand-text flex flex-col min-h-screen overflow-x-hidden max-w-[100vw]">
+
+    <!-- ================================================================= -->
+    <!-- STICKY UNIFIED HEADER (ZERO MOBILE BLEEDING OR OVERLAP)           -->
+    <!-- ================================================================= -->
+    <header class="sticky top-0 w-full z-50 flex flex-col bg-white border-b border-gray-200 shadow-sm">
+        
+        <!-- 1. Top Utility Bar & Nationwide Region Selector -->
+        <div class="bg-slate-900 text-white py-1.5 px-3 sm:px-6">
+            <div class="max-w-7xl mx-auto flex justify-between items-center gap-2 text-[10px] sm:text-[11px]">
+                <a href="club.html" class="flex items-center gap-1.5 font-medium text-gray-200 hover:text-white transition min-w-0">
+                    <span class="w-2 h-2 rounded-full bg-brand-red animate-pulse shrink-0"></span>
+                    <span id="top-bar-club-text" class="truncate">
+                        <strong>HOT BEDS CLUB:</strong> Automatic Enrollment — Complimentary 1st Year • Local Perks Included &rarr;
+                    </span>
+                </a>
+
+                <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+                    <div class="flex items-center gap-1 bg-white/10 px-2 py-0.5 rounded-full border border-white/15">
+                        <span class="text-brand-red text-[10px]">📍</span>
+                        <label for="region-select" class="sr-only">Select Region</label>
+                        <select id="region-select" class="bg-transparent text-white font-bold text-[10px] sm:text-[11px] focus:outline-none cursor-pointer pr-1">
+                            <option value="ALL" class="text-slate-900 font-bold">All Canada</option>
+                            <option value="ON" class="text-slate-900 font-bold" selected>Ontario (ON)</option>
+                            <option value="BC" class="text-slate-900 font-bold">British Columbia (BC)</option>
+                            <option value="AB" class="text-slate-900 font-bold">Alberta (AB)</option>
+                            <option value="QC" class="text-slate-900 font-bold">Quebec (QC)</option>
+                            <option value="PR" class="text-slate-900 font-bold">Prairies (MB/SK)</option>
+                            <option value="AT" class="text-slate-900 font-bold">Atlantic (NS/NB/NL)</option>
+                        </select>
+                    </div>
+                    <span class="font-bold text-gray-300 hidden md:inline">CAD $</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. Main Navigation Bar -->
+        <div class="max-w-7xl mx-auto w-full px-3 sm:px-6 lg:px-8 relative bg-white">
+            <div class="flex justify-between items-center h-16 sm:h-20 gap-2">
+                
+                <!-- Brand Logo -->
+                <div class="flex-shrink-0 flex items-center">
+                    <a href="index.html" class="flex items-center">
+                        <img src="LOGO.png" alt="Hotbeds.ca" class="h-9 sm:h-12 md:h-14 w-auto object-contain" onerror="this.onerror=null; this.outerHTML='<span class=\'font-black text-2xl sm:text-3xl tracking-tighter text-brand-text uppercase\'>Hot<span class=\'text-brand-red\'>beds</span><span class=\'text-xs font-bold text-gray-400\'>.ca</span></span>'">
+                    </a>
+                </div>
+                
+                <!-- Desktop Navigation Links -->
+                <nav class="hidden lg:flex items-center space-x-6 xl:space-x-7">
+                    <a href="cities.html" class="text-brand-text hover:text-brand-red font-bold transition-colors uppercase text-[11px] tracking-widest">Cities</a>
+                    <a href="results.html" class="text-brand-text hover:text-brand-red font-bold transition-colors uppercase text-[11px] tracking-widest">Stays</a>
+                    <a href="corporate.html" class="text-brand-text hover:text-brand-red font-bold transition-colors uppercase text-[11px] tracking-widest">Corporate Desk</a>
+                    <a href="partners.html" class="text-brand-text hover:text-brand-red font-bold transition-colors uppercase text-[11px] tracking-widest">Partner Network</a>
+                    <a href="manage-booking.html" class="text-brand-text hover:text-brand-red font-bold transition-colors uppercase text-[11px] tracking-widest">My Booking</a>
+                    <a href="club.html" class="text-brand-text hover:text-brand-red font-bold transition-colors uppercase text-[11px] tracking-widest">Club</a>
+                    <a href="legal.html" class="text-brand-red font-black transition-colors uppercase text-[11px] tracking-widest border-b-2 border-brand-red pb-1">Legal</a>
+                </nav>
+                
+                <!-- Right CTA: Hot Beds Club Pill + 44x44px Mobile Menu Button -->
+                <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+                    <a href="club.html" id="header-club-btn" class="group flex items-center gap-2 bg-brand-text hover:bg-black text-white p-1 pr-3 sm:pr-4 rounded-full shadow-sm border border-gray-800 transition-all">
+                        <div class="w-7 h-7 sm:w-8 sm:h-8 bg-brand-red rounded-full flex items-center justify-center shadow-inner group-hover:scale-105 transition-transform shrink-0">
+                            <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"></path></svg>
+                        </div>
+                        <div class="flex flex-col justify-center text-left">
+                            <span id="header-club-title" class="text-[9px] sm:text-[10px] font-extrabold uppercase tracking-wider text-white leading-none">Hot Beds Club</span>
+                            <span id="header-club-sub" class="text-[8px] sm:text-[9px] font-bold text-gray-300 uppercase tracking-wider mt-0.5">
+                                JOIN FREE
+                            </span>
+                        </div>
+                    </a>
+
+                    <!-- 44x44px High-Target Mobile Hamburger Toggle Button with ☰ to ✕ Swap -->
+                    <button type="button" id="mobile-menu-btn" onclick="window.toggleMobileMenu()" aria-label="Toggle Navigation Menu" aria-expanded="false" class="lg:hidden w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl bg-gray-100 hover:bg-gray-200 border border-gray-200 flex items-center justify-center text-brand-text hover:text-brand-red focus:outline-none transition shrink-0">
+                        <span id="menu-icon-open" class="text-xl font-black leading-none pointer-events-none select-none">☰</span>
+                        <span id="menu-icon-close" class="text-xl font-black leading-none pointer-events-none select-none hidden">✕</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Mobile Dropdown Navigation Drawer -->
+            <div id="mobile-menu" class="hidden lg:hidden absolute top-full left-0 right-0 w-full bg-white border-b-2 border-gray-200 shadow-2xl z-50 flex flex-col divide-y divide-gray-100">
+                <a href="cities.html" onclick="window.toggleMobileMenu(true)" class="px-5 py-3.5 text-brand-text font-extrabold hover:bg-gray-50 uppercase tracking-widest text-xs flex justify-between items-center">
+                    <span>Canadian Cities Directory</span>
+                    <span class="text-gray-400">&rarr;</span>
+                </a>
+                <a href="results.html" onclick="window.toggleMobileMenu(true)" class="px-5 py-3.5 text-brand-text font-extrabold hover:bg-gray-50 uppercase tracking-widest text-xs flex justify-between items-center">
+                    <span>Search Hotel Stays</span>
+                    <span class="text-gray-400">&rarr;</span>
+                </a>
+                <a href="corporate.html" onclick="window.toggleMobileMenu(true)" class="px-5 py-3.5 text-brand-text font-extrabold hover:bg-gray-50 uppercase tracking-widest text-xs flex justify-between items-center">
+                    <span>Corporate &amp; Group Blocks (5+ Rooms)</span>
+                    <span class="text-gray-400">&rarr;</span>
+                </a>
+                <a href="partners.html" onclick="window.toggleMobileMenu(true)" class="px-5 py-3.5 text-brand-text font-extrabold hover:bg-gray-50 uppercase tracking-widest text-xs flex justify-between items-center">
+                    <span>Partner Network</span>
+                    <span class="text-gray-400">&rarr;</span>
+                </a>
+                <a href="manage-booking.html" onclick="window.toggleMobileMenu(true)" class="px-5 py-3.5 text-brand-text font-extrabold hover:bg-gray-50 uppercase tracking-widest text-xs flex justify-between items-center">
+                    <span>Manage My Booking</span>
+                    <span class="text-gray-400">&rarr;</span>
+                </a>
+                <a href="legal.html" onclick="window.toggleMobileMenu(true)" class="px-5 py-3.5 bg-red-50/70 text-brand-red font-black uppercase tracking-widest text-xs flex justify-between items-center">
+                    <span>Legal &amp; Privacy</span>
+                    <span class="text-brand-red">Active</span>
+                </a>
+                <a href="club.html" onclick="window.toggleMobileMenu(true)" class="px-5 py-4 bg-slate-900 text-white font-black uppercase tracking-widest text-xs flex justify-between items-center">
+                    <span>★ Hot Beds Club</span>
+                    <span class="text-brand-red">&rarr;</span>
+                </a>
+            </div>
+        </div>
+
+        <!-- 3. Mobile Quick-Jump Legal Anchor Bar -->
+        <div id="mobile-toc-bar" class="lg:hidden bg-gray-50 border-t border-gray-200 py-2 px-3">
+            <div class="flex gap-2 overflow-x-auto hide-scrollbar items-center">
+                <span class="text-[9px] font-black uppercase tracking-widest text-gray-400 shrink-0">Jump To:</span>
+                <a href="#alberta-cpa" class="mobile-toc-pill active px-3 py-1 rounded-full text-[11px] font-bold border border-gray-200 bg-white text-gray-700 whitespace-nowrap transition">1. Alberta CPA</a>
+                <a href="#terms" class="mobile-toc-pill px-3 py-1 rounded-full text-[11px] font-bold border border-gray-200 bg-white text-gray-700 whitespace-nowrap transition">2. Booking Terms</a>
+                <a href="#ontario-eco" class="mobile-toc-pill px-3 py-1 rounded-full text-[11px] font-bold border border-gray-200 bg-white text-gray-700 whitespace-nowrap transition">3. Taxes &amp; Fees</a>
+                <a href="#privacy" class="mobile-toc-pill px-3 py-1 rounded-full text-[11px] font-bold border border-gray-200 bg-white text-gray-700 whitespace-nowrap transition">4. Privacy (PIPEDA)</a>
+                <a href="#club-guild-terms" class="mobile-toc-pill px-3 py-1 rounded-full text-[11px] font-bold border border-gray-200 bg-white text-gray-700 whitespace-nowrap transition">5. Club &amp; Guild (CASL)</a>
+                <a href="#cookies" class="mobile-toc-pill px-3 py-1 rounded-full text-[11px] font-bold border border-gray-200 bg-white text-gray-700 whitespace-nowrap transition">6. Cookies &amp; Browser Data</a>
+            </div>
+        </div>
+    </header>
+
+    <!-- ================================================================= -->
+    <!-- EXECUTIVE LEGAL HEADER BANNER WITH STATUTORY PRINT/PDF ACTION     -->
+    <!-- ================================================================= -->
+    <section class="bg-slate-900 text-white border-b border-gray-800 py-8 sm:py-12 px-4 sm:px-6 lg:px-8">
+        <div class="max-w-7xl mx-auto flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6">
+            <div>
+                <div class="inline-flex flex-wrap items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[10px] font-extrabold uppercase tracking-widest text-gray-200 mb-3">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                    <span>Hotbeds Inc.</span>
+                    <span class="text-gray-400">|</span>
+                    <span>Effective: October 17, 2026</span>
+                </div>
+                <h1 class="text-2xl sm:text-4xl font-black tracking-tight text-white mb-2 break-words">
+                    Master Legal, Privacy &amp; Regulatory Compliance Hub
+                </h1>
+                <p class="text-xs sm:text-sm text-gray-300 max-w-3xl leading-relaxed">
+                    Governing online hotel reservations, supplier terms, taxes and fees, PIPEDA/PIPA data protection, and statutory disclosures under the <strong>Alberta Consumer Protection Act (Internet Sales Contract Regulation, Alta. Reg. 81/2001)</strong>.
+                </p>
+            </div>
+
+            <!-- Statutory Print / Save PDF Button (Required by Alta. Reg. 81/2001 s. 4(2)) -->
+            <div class="flex flex-col sm:flex-row lg:flex-col items-stretch sm:items-center lg:items-end gap-2.5 w-full lg:w-auto shrink-0 no-print">
+                <button type="button" onclick="window.print()" class="bg-brand-red hover:bg-brand-redDark text-white font-black text-xs uppercase tracking-widest px-5 py-3.5 rounded-xl shadow-md transition flex items-center justify-center gap-2 whitespace-normal text-center">
+                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path></svg>
+                    <span>Print / Save Legal Disclosures (PDF)</span>
+                </button>
+                <span class="text-[10px] text-gray-400 font-medium text-center lg:text-right">
+                    Provided pursuant to Sec. 4(2) of Alta. Reg. 81/2001 for permanent consumer retention
+                </span>
+            </div>
+        </div>
+    </section>
+
+    <!-- ================================================================= -->
+    <!-- MAIN WORKSPACE: STICKY LEFT TOC SIDEBAR + 6 COMPLIANCE SECTIONS   -->
+    <!-- ================================================================= -->
+    <main class="flex-grow w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
+        <div class="flex flex-col lg:flex-row items-start gap-8 lg:gap-10">
+
+            <!-- LEFT COLUMN: STICKY TABLE OF CONTENTS SIDEBAR (Desktop) -->
+            <aside id="toc-sidebar" class="hidden lg:block w-80 shrink-0 sticky top-28 bg-white rounded-2xl border border-gray-200 shadow-soft p-5">
+                <div class="border-b border-gray-100 pb-3 mb-3">
+                    <span class="text-[10px] font-black uppercase tracking-widest text-brand-red block">Compliance Navigation</span>
+                    <h2 class="text-sm font-black text-brand-text uppercase tracking-tight">Table of Contents</h2>
+                </div>
+
+                <nav class="flex flex-col space-y-1 text-xs">
+                    <a href="#alberta-cpa" data-target="alberta-cpa" class="toc-link active border-l-4 border-transparent px-3 py-2.5 rounded-r-xl text-gray-700 hover:bg-gray-50 transition flex items-start gap-2">
+                        <span class="font-mono text-[10px] text-gray-400 mt-0.5">01</span>
+                        <span>Alberta CPA Internet Sales Disclosures</span>
+                    </a>
+                    <a href="#terms" data-target="terms" class="toc-link border-l-4 border-transparent px-3 py-2.5 rounded-r-xl text-gray-700 hover:bg-gray-50 transition flex items-start gap-2">
+                        <span class="font-mono text-[10px] text-gray-400 mt-0.5">02</span>
+                        <span>Master Reservation Terms</span>
+                    </a>
+                    <a href="#ontario-eco" data-target="ontario-eco" class="toc-link border-l-4 border-transparent px-3 py-2.5 rounded-r-xl text-gray-700 hover:bg-gray-50 transition flex items-start gap-2">
+                        <span class="font-mono text-[10px] text-gray-400 mt-0.5">03</span>
+                        <span>Taxes &amp; Fees Disclosure</span>
+                    </a>
+                    <a href="#privacy" data-target="privacy" class="toc-link border-l-4 border-transparent px-3 py-2.5 rounded-r-xl text-gray-700 hover:bg-gray-50 transition flex items-start gap-2">
+                        <span class="font-mono text-[10px] text-gray-400 mt-0.5">04</span>
+                        <span>Privacy Policy (PIPEDA &amp; Alberta PIPA)</span>
+                    </a>
+                    <a href="#club-guild-terms" data-target="club-guild-terms" class="toc-link border-l-4 border-transparent px-3 py-2.5 rounded-r-xl text-gray-700 hover:bg-gray-50 transition flex items-start gap-2">
+                        <span class="font-mono text-[10px] text-gray-400 mt-0.5">05</span>
+                        <span>Hot Beds Club, The Guild &amp; CASL Consent</span>
+                    </a>
+                    <a href="#cookies" data-target="cookies" class="toc-link border-l-4 border-transparent px-3 py-2.5 rounded-r-xl text-gray-700 hover:bg-gray-50 transition flex items-start gap-2">
+                        <span class="font-mono text-[10px] text-gray-400 mt-0.5">06</span>
+                        <span>Cookies &amp; Browser Data</span>
+                    </a>
+                </nav>
+
+                <!-- Regulatory Desk Contact Box -->
+                <div class="mt-6 pt-4 border-t border-gray-100 bg-gray-50 rounded-xl p-3.5 space-y-2">
+                    <div class="text-[10px] font-black uppercase tracking-wider text-brand-text flex items-center gap-1.5">
+                        <span class="text-emerald-600">●</span> Regulatory Desk Contact
+                    </div>
+                    <p class="text-[11px] text-gray-600 leading-relaxed">
+                        <strong>Legal Entity:</strong> Hotbeds Inc.<br>
+                        <strong>Jurisdiction:</strong> Province of Alberta, Canada<br>
+                        <strong>Support &amp; Privacy:</strong> <a href="mailto:support@hotbeds.ca" class="text-brand-red font-bold hover:underline break-all">support@hotbeds.ca</a>
+                    </p>
+                    <button type="button" onclick="window.print()" class="w-full mt-1 bg-white hover:bg-gray-100 text-brand-text border border-gray-200 font-extrabold text-[10px] uppercase tracking-wider py-2 px-3 rounded-lg transition shadow-sm">
+                        Download / Print PDF Copy
+                    </button>
+                </div>
+            </aside>
+
+            <!-- RIGHT COLUMN: 6 COMPREHENSIVE LEGAL & REGULATORY SECTIONS -->
+            <div class="flex-grow space-y-8 min-w-0">
+
+                <!-- ========================================================= -->
+                <!-- SECTION 1: #alberta-cpa                                   -->
+                <!-- ========================================================= -->
+                <section id="alberta-cpa" class="legal-card bg-white rounded-2xl border border-gray-200 shadow-soft p-6 sm:p-8">
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 pb-4 mb-5">
+                        <div>
+                            <span class="text-[10px] font-black uppercase tracking-widest text-brand-red block">Section 01 • Statutory Consumer Protection</span>
+                            <h2 class="text-xl sm:text-2xl font-black text-brand-text tracking-tight break-words">
+                                Alberta Consumer Protection Act (Internet Sales Contract Regulation — Alta. Reg. 81/2001) Disclosures
+                            </h2>
+                        </div>
+                    </div>
+
+                    <div class="space-y-4 text-xs sm:text-sm text-gray-600 leading-relaxed">
+                        <p>
+                            This Pre-Contractual and Post-Contractual Statutory Disclosure Statement is provided to every consumer prior to and upon entering into an online accommodation reservation agreement on <strong class="break-all">https://hotbeds.ca</strong>, under the <em>Consumer Protection Act</em>, RSA 2000, c C-26.3, and the <em>Internet Sales Contract Regulation</em>, Alta. Reg. 81/2001.
+                        </p>
+
+                        <!-- Mandatory Statutory Identity Box -->
+                        <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 sm:p-5 grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                            <div>
+                                <span class="text-[10px] font-extrabold uppercase tracking-wider text-gray-400 block mb-0.5">Supplier Corporate Identity</span>
+                                <p class="font-bold text-brand-text">Hotbeds Inc. (Operating as Hotbeds.ca)</p>
+                            </div>
+                            <div>
+                                <span class="text-[10px] font-extrabold uppercase tracking-wider text-gray-400 block mb-0.5">Official Electronic Contact &amp; Notice Address</span>
+                                <p class="font-bold text-brand-red"><a href="mailto:support@hotbeds.ca" class="hover:underline break-all">support@hotbeds.ca</a></p>
+                                <p class="text-gray-500 mt-0.5">Self-Service Portal: <a href="manage-booking.html" class="underline hover:text-brand-text break-all">hotbeds.ca/manage-booking</a></p>
+                            </div>
+                            <div>
+                                <span class="text-[10px] font-extrabold uppercase tracking-wider text-gray-400 block mb-0.5">Settlement Currency</span>
+                                <p class="font-bold text-brand-text">Canadian Dollars (CAD $)</p>
+                                <p class="text-gray-500 mt-0.5">All nightly rates, taxes, and fees are itemized and settled in CAD $.</p>
+                            </div>
+                            <div>
+                                <span class="text-[10px] font-extrabold uppercase tracking-wider text-gray-400 block mb-0.5">Fulfillment Method &amp; Timing</span>
+                                <p class="font-bold text-brand-text">Electronic Booking Confirmation &amp; Voucher</p>
+                                <p class="text-gray-500 mt-0.5">Sent to your email address after checkout, and within 15 days at the latest.</p>
+                            </div>
+                        </div>
+
+                        <h3 class="text-sm font-extrabold text-brand-text uppercase tracking-wider pt-2">1.1 Pre-Contractual Disclosure Mandate (Section 4 of Alta. Reg. 81/2001)</h3>
+                        <p>
+                            Prior to entering into an Internet sales contract on Hotbeds.ca, the consumer is expressly provided with:
+                        </p>
+                        <ul class="list-disc pl-5 space-y-1.5">
+                            <li><strong>Itemized Price &amp; Currency Breakdown:</strong> A clear, detailed description of the hotel accommodation, room category, occupancy, check-in/check-out dates, base nightly rate in Canadian Dollars (<strong>CAD $</strong>), applicable federal and provincial sales taxes (GST, PST, HST, QST), and any applicable region-specific fees (such as an eco fee, only where the booked property charges one).</li>
+                            <li><strong>Total Contract Obligation:</strong> The exact total amount payable by the consumer in Canadian Dollars (CAD $), with zero hidden surcharges, undisclosed resort markups, or post-checkout platform booking fees.</li>
+                            <li><strong>Cancellation, Return, Exchange &amp; Refund Restrictions:</strong> Full disclosure of whether the selected tariff is refundable (with the free-cancellation deadline shown at checkout) or non-refundable.</li>
+                            <li><strong>Express Opportunity to Accept, Decline, or Correct Errors:</strong> At <strong>Checkout</strong>, consumers are presented with a complete summary of their reservation and may correct guest details or change the local-perks inclusion before clicking the final payment submission button.</li>
+                            <li><strong>Permanent Copy Retention:</strong> Consumers may print or save these disclosures and their completed reservation voucher as a PDF at any time using the <em>"Print / Save Legal Disclosures (PDF)"</em> button at the top of this page.</li>
+                        </ul>
+
+                        <h3 class="text-sm font-extrabold text-brand-text uppercase tracking-wider pt-2">1.2 Statutory 15-Day Contract Delivery &amp; 30-Day Cancellation Rights (Sections 5 &amp; 6)</h3>
+                        <p>
+                            Under Sections 5 and 6 of the <em>Alberta Internet Sales Contract Regulation (Alta. Reg. 81/2001)</em>, consumers are protected by specific statutory cancellation rights in addition to the rate-specific cancellation window displayed at checkout:
+                        </p>
+                        <ul class="list-disc pl-5 space-y-1.5">
+                            <li><strong>15-Day Written Contract Copy Rule (Sec. 5):</strong> Hotbeds Inc. will deliver a complete, printable electronic copy of the executed Internet sales contract (including your Booking Reference ID, itemized CAD receipt, and hotel voucher) to your designated email address within <strong>15 days</strong> after the contract is entered into.</li>
+                            <li><strong>Statutory Cancellation for Non-Disclosure or Late Copy Delivery (Sec. 6(1)):</strong> A consumer may cancel an Internet sales contract at any time from the date the contract is entered into until <strong>7 days</strong> after the consumer receives a copy of the contract if Hotbeds Inc. failed to provide the mandatory Section 4 pre-contract disclosures or failed to provide an express opportunity to accept, decline, or correct errors immediately before entering into the contract. Furthermore, a consumer may cancel the contract within <strong>30 days</strong> from the date the contract is entered into if Hotbeds Inc. does not provide a copy of the contract within 15 days after the transaction date.</li>
+                            <li><strong>Statutory Cancellation for Non-Delivery of Services (Sec. 6(2)):</strong> A consumer may cancel an Internet sales contract at any time before the accommodation service is provided if the contracted hotel accommodation is not made available within <strong>30 days</strong> of the stated check-in date (or an amended check-in date agreed to in writing by the consumer).</li>
+                            <li><strong>Effect of Statutory Cancellation &amp; 15-Day Refund Mandate (Sec. 7 &amp; 8):</strong> Notice of statutory cancellation may be delivered to <a href="mailto:support@hotbeds.ca" class="text-brand-red font-bold hover:underline break-all">support@hotbeds.ca</a>. Upon valid statutory cancellation under the Alberta CPA, Hotbeds Inc. will refund 100% of all money paid by the consumer within <strong>15 days</strong> after the notice of cancellation is given, and if a credit card was used, will process a full credit card reversal upon request in accordance with Section 8 of the Regulation.</li>
+                        </ul>
+                    </div>
+                </section>
+
+                <!-- ========================================================= -->
+                <!-- SECTION 2: #terms                                         -->
+                <!-- ========================================================= -->
+                <section id="terms" class="legal-card bg-white rounded-2xl border border-gray-200 shadow-soft p-6 sm:p-8">
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 pb-4 mb-5">
+                        <div>
+                            <span class="text-[10px] font-black uppercase tracking-widest text-brand-red block">Section 02 • Commercial Booking Agreement</span>
+                            <h2 class="text-xl sm:text-2xl font-black text-brand-text tracking-tight break-words">
+                                Master Reservation Terms &amp; Cancellation Policy
+                            </h2>
+                        </div>
+                    </div>
+
+                    <div class="space-y-4 text-xs sm:text-sm text-gray-600 leading-relaxed">
+                        <h3 class="text-sm font-extrabold text-brand-text uppercase tracking-wider">2.1 How Rates Are Quoted</h3>
+                        <p>
+                            Rates shown on Hotbeds.ca are quoted at the time of search and re-checked before your booking is confirmed. A rate is only final once your booking is confirmed and you receive a booking reference.
+                        </p>
+                        <ul class="list-disc pl-5 space-y-1.5">
+                            <li><strong>Price Changes Before Confirmation:</strong> If the rate changes between search and confirmation, the new total is shown at checkout and your booking proceeds only after you confirm the updated total.</li>
+                            <li><strong>Confirmed Bookings:</strong> Once confirmed, the total shown on your booking confirmation is the total charged, subject to the cancellation terms of your rate.</li>
+                        </ul>
+
+                        <h3 class="text-sm font-extrabold text-brand-text uppercase tracking-wider pt-2">2.2 Cancellation Policy: Refundable vs. Non-Refundable Rates</h3>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 my-2">
+                            <div class="bg-emerald-50/70 border border-emerald-200 rounded-xl p-4">
+                                <span class="text-[10px] font-black uppercase tracking-widest text-emerald-700 block mb-1">Refundable Rates</span>
+                                <h4 class="text-sm font-black text-brand-text mb-1">Free Cancellation Until the Deadline Shown</h4>
+                                <p class="text-xs text-gray-600">
+                                    Reservations booked under a refundable tariff may be cancelled free of charge until the deadline shown at checkout and on your booking confirmation. After that deadline, the cancellation terms shown for your rate apply. Cancel via the <strong>Manage Booking</strong> page or by emailing <code class="break-all">support@hotbeds.ca</code>.
+                                </p>
+                            </div>
+                            <div class="bg-amber-50/70 border border-amber-200 rounded-xl p-4">
+                                <span class="text-[10px] font-black uppercase tracking-widest text-amber-800 block mb-1">Non-Refundable Rates</span>
+                                <h4 class="text-sm font-black text-brand-text mb-1">No Cancellation or Refund</h4>
+                                <p class="text-xs text-gray-600">
+                                    Clearly designated <em>Non-Refundable</em> rates are contracted at discounted prices. Except where statutory cancellation rights apply under the Alberta CPA (Section 1.2 above), Non-Refundable bookings cannot be cancelled, modified, or refunded once confirmed.
+                                </p>
+                            </div>
+                        </div>
+
+                        <h3 class="text-sm font-extrabold text-brand-text uppercase tracking-wider pt-2">2.3 Front Desk Check-In Requirements &amp; Property Incidentals</h3>
+                        <p>
+                            All guests checking into a partner hotel booked through Hotbeds.ca must comply with standard Canadian hospitality reception protocols:
+                        </p>
+                        <ul class="list-disc pl-5 space-y-1.5">
+                            <li><strong>Photo Identification:</strong> The primary registered guest named on the reservation must be present at check-in and present valid photo identification as required by the property, matching the booking record.</li>
+                            <li><strong>Minimum Check-In Age:</strong> The primary guest must meet the minimum check-in age set by the property.</li>
+                            <li><strong>Credit or Debit Card for Incidentals Deposit:</strong> While your room rate and taxes are prepaid through Hotbeds.ca, the hotel front desk will require a valid major credit card (or eligible Visa/Mastercard debit card, subject to property policy) in the primary guest's name upon arrival to place a temporary pre-authorization hold for incidental charges such as parking, room service, pet fees, or property damage.</li>
+                        </ul>
+
+                        <h3 class="text-sm font-extrabold text-brand-text uppercase tracking-wider pt-2">2.4 Wholesale Supplier Terms</h3>
+                        <p>
+                            Hotel inventory on Hotbeds.ca may be sourced through wholesale suppliers in addition to direct property contracts. By completing a reservation, you agree to the following supplier terms:
+                        </p>
+                        <ul class="list-disc pl-5 space-y-1.5">
+                            <li><strong>Meal Plan Codes:</strong> Room tariffs are governed by standardized international meal codes shown at checkout: <code>RO</code> (Room Only — no meals included), <code>BB</code> (Bed &amp; Breakfast for registered adult occupancy), <code>HB</code> (Half Board), or <code>AI</code> (All-Inclusive). Unconsumed meals cannot be refunded or exchanged for property credit.</li>
+                            <li><strong>No-Show Policy:</strong> Check-in and check-out times are set by the property and shown on your booking confirmation. If a guest fails to arrive on the scheduled check-in date without prior notice to <code class="break-all">support@hotbeds.ca</code> or the hotel front desk, the booking may be treated as a <strong>No-Show</strong>, the remaining nights may be cancelled, and the first night's charge (or the stay total on Non-Refundable tariffs) may be retained.</li>
+                            <li><strong>Bedding &amp; Special Requests:</strong> Special requests (e.g., high floor, early check-in, adjacent rooms, or king vs. two queen bedding on "Run of House" categories) are passed to the property front desk but remain subject to on-site operational availability at check-in.</li>
+                            <li><strong>Relocation ("Walk") Protection:</strong> In the rare event a supplier property is overbooked or experiences an unforeseen maintenance outage, Hotbeds Inc. will coordinate comparable or higher-tier alternate accommodation in the same municipal hub at no additional cost to the guest, or provide an immediate 100% refund at the consumer's election.</li>
+                        </ul>
+                    </div>
+                </section>
+
+                <!-- ========================================================= -->
+                <!-- SECTION 3: #ontario-eco                                   -->
+                <!-- ========================================================= -->
+                <section id="ontario-eco" class="legal-card bg-white rounded-2xl border border-gray-200 shadow-soft p-6 sm:p-8">
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 pb-4 mb-5">
+                        <div>
+                            <span class="text-[10px] font-black uppercase tracking-widest text-brand-red block">Section 03 • Nationwide Tax &amp; Fee Transparency</span>
+                            <h2 class="text-xl sm:text-2xl font-black text-brand-text tracking-tight break-words">
+                                Taxes &amp; Fees Disclosure
+                            </h2>
+                        </div>
+                    </div>
+
+                    <div class="space-y-4 text-xs sm:text-sm text-gray-600 leading-relaxed">
+                        <p>
+                            Taxes and fees on Hotbeds.ca are shown in the itemized breakdown at checkout, before you pay. The taxes and any property fees that apply to your stay depend on the property and its location, and are provided with the rate at the time of booking. An eco fee appears only on bookings for properties that charge one.
+                        </p>
+
+                        <div class="bg-gray-50 border border-gray-200 rounded-xl p-4 text-xs text-gray-600">
+                            <strong>What You See at Checkout:</strong> Before you pay, checkout shows the room subtotal, each tax as a separate line, any property fee the property charges, and the total. The total shown is the total charged.
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ========================================================= -->
+                <!-- SECTION 4: #privacy                                       -->
+                <!-- ========================================================= -->
+                <section id="privacy" class="legal-card bg-white rounded-2xl border border-gray-200 shadow-soft p-6 sm:p-8">
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 pb-4 mb-5">
+                        <div>
+                            <span class="text-[10px] font-black uppercase tracking-widest text-brand-red block">Section 04 • Data Governance &amp; Security</span>
+                            <h2 class="text-xl sm:text-2xl font-black text-brand-text tracking-tight break-words">
+                                Privacy Policy (PIPEDA &amp; Alberta PIPA)
+                            </h2>
+                        </div>
+                    </div>
+
+                    <div class="space-y-4 text-xs sm:text-sm text-gray-600 leading-relaxed">
+                        <p>
+                            Hotbeds Inc. is committed to protecting the privacy, confidentiality, and security of your personal information in accordance with Canada's federal <em>Personal Information Protection and Electronic Documents Act (PIPEDA)</em> and <em>Alberta's Personal Information Protection Act (PIPA)</em>, SA 2003, c P-6.5.
+                        </p>
+
+                        <h3 class="text-sm font-extrabold text-brand-text uppercase tracking-wider pt-2">4.1 Categories of Personal Information Collected</h3>
+                        <p>
+                            We limit the collection of personal information strictly to what is necessary to price, process, and fulfill your hotel reservation, manage your membership, and provide customer support:
+                        </p>
+                        <ul class="list-disc pl-5 space-y-1.5">
+                            <li><strong>Guest Identity &amp; Contact Data:</strong> Primary guest full legal name, email address, and mobile/daytime telephone number.</li>
+                            <li><strong>Reservation &amp; Stay Metadata:</strong> Selected property, city, province, check-in/check-out dates, room occupancy count, special accessibility or bedding notes, and generated Booking Reference ID.</li>
+                            <li><strong>Payment Information:</strong> Payments are processed through a payment processor. Hotbeds Inc. does not store full card numbers or security codes; only the confirmation details needed for refunds and receipts are retained.</li>
+                        </ul>
+
+                        <h3 class="text-sm font-extrabold text-brand-text uppercase tracking-wider pt-2">4.2 Storage &amp; Security</h3>
+                        <p>
+                            Booking records and partner applications are stored securely, and access is limited to what is needed to fulfill your reservation and provide support. You can view your booking on the <strong>Manage Booking</strong> page using your booking reference and email address.
+                        </p>
+
+                        <h3 class="text-sm font-extrabold text-brand-text uppercase tracking-wider pt-2">4.3 Strict Purpose Limitation &amp; Third-Party Sharing</h3>
+                        <p>
+                            Hotbeds Inc. <strong>never sells, rents, or trades</strong> your personal information to third-party data brokers. Your reservation data is shared exclusively with:
+                        </p>
+                        <ul class="list-disc pl-5 space-y-1.5">
+                            <li><strong>The Booked Hotel Property &amp; Wholesale Supplier:</strong> Your guest name, stay dates, room type, and contact details are transmitted securely to the specific hotel property you booked (and to the wholesale supplier that sourced the room, where applicable) solely to register your front-desk arrival and issue your room key.</li>
+                            <li><strong>Payment &amp; Email Services:</strong> Our payment processor (for payment authorization and refunds) and our email service (for delivering your contract copy and booking voucher).</li>
+                        </ul>
+
+                        <h3 class="text-sm font-extrabold text-brand-text uppercase tracking-wider pt-2">4.4 Your Statutory Rights: Data Access, Export, Correction &amp; Deletion</h3>
+                        <p>
+                            Under PIPEDA and Alberta PIPA, you have the right to request a portable export of all personal data held about you, correct inaccurate records, or request permanent deletion/anonymization of your personal profile (subject to statutory Canadian tax and financial audit retention periods). Submit any data access, export, or deletion request to our Privacy Officer at <a href="mailto:support@hotbeds.ca" class="text-brand-red font-bold hover:underline break-all">support@hotbeds.ca</a> with the subject line <code>PRIVACY REQUEST</code>; we respond to all verified inquiries within 30 calendar days.
+                        </p>
+                    </div>
+                </section>
+
+                <!-- ========================================================= -->
+                <!-- SECTION 5: #club-guild-terms                              -->
+                <!-- ========================================================= -->
+                <section id="club-guild-terms" class="legal-card bg-white rounded-2xl border border-gray-200 shadow-soft p-6 sm:p-8">
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 pb-4 mb-5">
+                        <div>
+                            <span class="text-[10px] font-black uppercase tracking-widest text-brand-red block">Section 05 • Membership, Member Perks &amp; Anti-Spam Rules</span>
+                            <h2 class="text-xl sm:text-2xl font-black text-brand-text tracking-tight break-words">
+                                Hot Beds Club &amp; The Guild Program Rules + CASL Email Consent
+                            </h2>
+                        </div>
+                        <span class="bg-slate-900 text-white text-[10px] font-black uppercase px-3 py-1 rounded-full whitespace-normal text-center">
+                            CASL S.C. 2010, c. 23
+                        </span>
+                    </div>
+
+                    <div class="space-y-4 text-xs sm:text-sm text-gray-600 leading-relaxed">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                            <!-- Hot Beds Club Box -->
+                            <div class="bg-slate-900 text-white rounded-2xl p-5 border border-gray-800">
+                                <div class="flex items-center justify-between mb-2">
+                                    <span class="text-[10px] font-black uppercase tracking-widest text-brand-red">Membership</span>
+                                    <span class="bg-brand-red text-white text-[9px] font-black px-2 py-0.5 rounded uppercase whitespace-nowrap">Free to Join</span>
+                                </div>
+                                <h3 class="text-base font-black mb-2">5.1 Hot Beds Club Rules</h3>
+                                <ul class="list-disc pl-4 space-y-1.5 text-xs text-gray-300">
+                                    <li><strong>Automatic Complimentary Enrollment:</strong> Every guest is automatically enrolled in the <em>Hot Beds Club</em> at $0.00 cost upon completing their first reservation or registering on the <strong>Club</strong> page.</li>
+                                    <li><strong>Member Prices:</strong> Members see member prices on eligible stays.</li>
+                                    <li><strong>Local Perks Included:</strong> Local perks are included with your booking. You may opt out at checkout, and the price goes back up.</li>
+                                </ul>
+                            </div>
+
+                            <!-- The Guild Box -->
+                            <div class="bg-emerald-950 text-white rounded-2xl p-5 border border-emerald-800">
+                                <div class="flex items-center justify-between mb-2">
+                                    <span class="text-[10px] font-black uppercase tracking-widest text-emerald-400">Private Member Network</span>
+                                    <span class="bg-emerald-600 text-white text-[9px] font-black px-2 py-0.5 rounded uppercase whitespace-nowrap">Complimentary 1st Year</span>
+                                </div>
+                                <h3 class="text-base font-black mb-2">5.2 The Guild Program Rules</h3>
+                                <ul class="list-disc pl-4 space-y-1.5 text-xs text-emerald-100">
+                                    <li><strong>Founding Membership:</strong> Guests who complete a booking are invited to join <em>The Guild</em> with a complimentary first year of membership.</li>
+                                    <li><strong>Member Pricing &amp; Local Perks:</strong> Guild members receive member pricing on stays and local perks from partner businesses in their destination city.</li>
+                                    <li><strong>Renewal:</strong> After the complimentary first year, Guild membership continues at $300 per year unless you cancel.</li>
+                                </ul>
+                            </div>
+                        </div>
+
+                        <h3 class="text-sm font-extrabold text-brand-text uppercase tracking-wider pt-2">5.3 Canada's Anti-Spam Legislation (CASL) Express Consent &amp; 1-Click Unsubscribe</h3>
+                        <p>
+                            Under <em>Canada's Anti-Spam Legislation (CASL)</em>, S.C. 2010, c. 23:
+                        </p>
+                        <ul class="list-disc pl-5 space-y-1.5">
+                            <li><strong>Transactional vs. Commercial Electronic Messages (CEMs):</strong> Booking confirmations, statutory Alberta CPA contract receipts, and cancellation notices are mandatory transactional messages sent to fulfill your reservation contract. Marketing communications—including curated email offers from partner hotels and local city merchants through <em>The Guild</em> or <em>Hot Beds Club</em>—are sent strictly upon your express opt-in consent.</li>
+                            <li><strong>Sender Identification:</strong> All commercial emails clearly identify <strong>Hotbeds Inc.</strong> as the sender and include our active contact email (<a href="mailto:support@hotbeds.ca" class="text-brand-red font-bold hover:underline break-all">support@hotbeds.ca</a>) and corporate mailing details.</li>
+                            <li><strong>Unconditional 1-Click Unsubscribe Rights:</strong> Every commercial email sent by Hotbeds Inc. contains a prominent, zero-friction <strong>1-click Unsubscribe link</strong>. Unsubscribe requests are processed immediately (and never later than 10 business days, well ahead of CASL statutory maximums) without revoking any discount already applied to a completed reservation.</li>
+                        </ul>
+                    </div>
+                </section>
+
+                <!-- ========================================================= -->
+                <!-- SECTION 6: #cookies                                       -->
+                <!-- ========================================================= -->
+                <section id="cookies" class="legal-card bg-white rounded-2xl border border-gray-200 shadow-soft p-6 sm:p-8">
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 pb-4 mb-5">
+                        <div>
+                            <span class="text-[10px] font-black uppercase tracking-widest text-brand-red block">Section 06 • Browser Data Transparency</span>
+                            <h2 class="text-xl sm:text-2xl font-black text-brand-text tracking-tight break-words">
+                                Cookies &amp; Browser Data
+                            </h2>
+                        </div>
+                        <span class="bg-gray-100 text-gray-800 border border-gray-300 text-[10px] font-black uppercase px-3 py-1 rounded-full whitespace-normal text-center">
+                            Zero Third-Party Ad Trackers
+                        </span>
+                    </div>
+
+                    <div class="space-y-4 text-xs sm:text-sm text-gray-600 leading-relaxed">
+                        <p>
+                            Hotbeds.ca uses essential browser storage (cookies and session data) only to keep your search and booking moving between pages — for example, your destination, dates, and the stay you are booking. We do not deploy cross-site behavioral advertising cookies.
+                        </p>
+                        <p>
+                            Your booking itself is stored on our servers, not in your browser. You can view it any time on the <strong>Manage Booking</strong> page using your booking reference and email address.
+                        </p>
+                        <p>
+                            You can clear your browser's cookies and site data at any time through your browser's settings. Clearing them will not cancel or change any confirmed booking.
+                        </p>
+                    </div>
+                </section>
+
+            </div>
+        </div>
+    </main>
+
+    <!-- ================================================================= -->
+    <!-- 4-COLUMN FOOTER -->
+    <!-- ================================================================= -->
+    <footer class="bg-white border-t border-gray-200 pt-12 pb-8 mt-auto">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-8 mb-10">
+                <div>
+                    <img src="LOGO.png" alt="Hotbeds" class="h-8 mb-3 object-contain" onerror="this.onerror=null; this.outerHTML='<span class=\'font-extrabold text-xl text-brand-text uppercase\'>Hot<span class=\'text-brand-red\'>beds</span>.ca</span>'">
+                    <p class="text-xs text-gray-500 leading-relaxed mb-3">
+                        Canadian hotel reservation platform with upfront CAD pricing, automatic Hot Beds Club enrollment, and city stays across Canada.
+                    </p>
+                    <a href="manage-booking.html" class="text-xs font-extrabold text-brand-red hover:underline">Manage Existing Booking &rarr;</a>
+                </div>
+                <div>
+                    <h5 class="text-xs font-extrabold uppercase tracking-widest text-brand-text mb-3">Major Canadian Hubs</h5>
+                    <ul class="space-y-2 text-xs text-gray-500 font-medium">
+                        <li><a href="city.html?city=Hamilton" class="hover:text-brand-red">Hamilton &amp; Burlington, ON</a></li>
+                        <li><a href="city.html?city=Toronto" class="hover:text-brand-red">Downtown Toronto, ON</a></li>
+                        <li><a href="city.html?city=Vancouver" class="hover:text-brand-red">Vancouver &amp; Whistler, BC</a></li>
+                        <li><a href="city.html?city=Calgary" class="hover:text-brand-red">Calgary &amp; Banff, AB</a></li>
+                        <li><a href="city.html?city=Montreal" class="hover:text-brand-red">Montreal &amp; Quebec City, QC</a></li>
+                        <li><a href="cities.html" class="text-brand-text font-bold hover:text-brand-red">View All Canadian Cities &rarr;</a></li>
+                    </ul>
+                </div>
+                <div>
+                    <h5 class="text-xs font-extrabold uppercase tracking-widest text-brand-text mb-3">Programs &amp; B2B</h5>
+                    <ul class="space-y-2 text-xs text-gray-500 font-medium">
+                        <li><a href="club.html" class="text-brand-red font-bold hover:underline">Hot Beds Club</a></li>
+                        <li><a href="corporate.html" class="hover:text-brand-red">Corporate &amp; Group Desk (5+ Rooms)</a></li>
+                        <li><a href="partners.html" class="hover:text-brand-red">Local Partner Network</a></li>
+                    </ul>
+                </div>
+                <div>
+                    <h5 class="text-xs font-extrabold uppercase tracking-widest text-brand-text mb-3">Legal &amp; Privacy</h5>
+                    <ul class="space-y-2 text-xs text-gray-500 font-medium">
+                        <li><a href="legal.html#alberta-cpa" class="hover:text-brand-red">Alberta CPA Internet Sales Rules</a></li>
+                        <li><a href="legal.html#terms" class="hover:text-brand-red">Reservation Terms &amp; Conditions</a></li>
+                        <li><a href="legal.html#ontario-eco" class="hover:text-brand-red">Taxes &amp; Fees Disclosure</a></li>
+                        <li><a href="legal.html#privacy" class="hover:text-brand-red">Privacy &amp; Cookie Policy (PIPEDA)</a></li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="border-t border-gray-100 pt-6 flex flex-col sm:flex-row justify-between items-center gap-4 text-[11px] text-gray-400 font-medium">
+                <p class="break-words text-center sm:text-left">&copy; 2026 Hotbeds Inc. All rights reserved. Support: <a href="mailto:support@hotbeds.ca" class="text-brand-red font-bold hover:underline break-all">support@hotbeds.ca</a></p>
+            </div>
+        </div>
+    </footer>
+
+    <!-- ================================================================= -->
+    <!-- LEGAL HUB INTERACTIVE CONTROLLERS (SCROLL SPY) -->
+    <!-- ================================================================= -->
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+
+            // --- 5. STICKY SIDEBAR & MOBILE PILLS SCROLL-SPY HIGHLIGHTER ---
+            const sectionIds = [
+                'alberta-cpa',
+                'terms',
+                'ontario-eco',
+                'privacy',
+                'club-guild-terms',
+                'cookies'
+            ];
+            const tocLinks = document.querySelectorAll('.toc-link');
+            const mobilePills = document.querySelectorAll('.mobile-toc-pill');
+
+            function setActiveSection(activeId) {
+                tocLinks.forEach(link => {
+                    if (link.getAttribute('data-target') === activeId) {
+                        link.classList.add('active');
+                    } else {
+                        link.classList.remove('active');
+                    }
+                });
+
+                mobilePills.forEach(pill => {
+                    if (pill.getAttribute('href') === `#${activeId}`) {
+                        pill.classList.add('active');
+                    } else {
+                        pill.classList.remove('active');
+                    }
+                });
+            }
+
+            window.addEventListener('scroll', () => {
+                let currentSection = sectionIds[0];
+                const scrollThreshold = window.scrollY + 200;
+
+                sectionIds.forEach(id => {
+                    const el = document.getElementById(id);
+                    if (el && el.offsetTop <= scrollThreshold) {
+                        currentSection = id;
+                    }
+                });
+
+                setActiveSection(currentSection);
+            }, { passive: true });
+        });
+    </script>
+</body>
+</html>

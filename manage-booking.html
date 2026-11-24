@@ -1,0 +1,992 @@
+<!DOCTYPE html>
+<!--
+  RATEHAWK-READY VERSION — built 2026-11-13 from the mockup (edited/manage-booking.html, untouched).
+  Backend contract this page expects (no backend exists yet):
+    GET  /api/booking?ref=<booking_ref>&email=<guest_email>
+         -> { data: { booking_ref, status, hotel:{hotel_id, name, address, city_label,
+              city_slug, image, rating}, room:{name}, checkin, checkout, nights,
+              adults, children, guest_name, co_traveler, guest_email, arrival_window,
+              special_requests, company_name, project_code,
+              price:{room_subtotal, nightly_rate, discount, net_subtotal,
+                     taxes:[{name,amount}], eco_fee, eco_fee_label, total, currency,
+                     payment_method_label},
+              cancellation:{free_before, note, penalties:[...]} } }
+    POST /api/booking/cancel {booking_ref, email} -> { status } | { error }
+  Status is shown only as the backend reports it. Cancellation terms come from
+  the stored booking. The page never invents a booking, a price, a tax rate,
+  or a cancellation window. Until the backend exists, lookups show the honest
+  not-found state.
+-->
+<html lang="en" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manage My Booking & Voucher — Hotbeds.ca</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            red: '#e63946',
+                            redDark: '#c92a37',
+                            light: '#f8fafc',
+                            white: '#ffffff',
+                            text: '#0f172a',
+                            muted: '#64748b'
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'Segoe UI', 'Roboto', 'sans-serif'],
+                    },
+                    boxShadow: {
+                        'soft': '0 4px 20px rgba(0, 0, 0, 0.05)',
+                        'soft-lg': '0 10px 30px rgba(0, 0, 0, 0.09)',
+                        'soft-xl': '0 20px 40px rgba(0, 0, 0, 0.14)',
+                    }
+                }
+            }
+        }
+
+        // Global Bulletproof Mobile Menu Controller (44x44px tap button & ☰ to ✕ swap)
+        window.toggleMobileMenu = function(forceClose = false) {
+            const menu = document.getElementById('mobile-menu');
+            const openIcon = document.getElementById('menu-icon-open');
+            const closeIcon = document.getElementById('menu-icon-close');
+            const btn = document.getElementById('mobile-menu-btn');
+            if (!menu) return;
+
+            const isHidden = menu.classList.contains('hidden');
+            if (forceClose || !isHidden) {
+                menu.classList.add('hidden');
+                if (openIcon) openIcon.classList.remove('hidden');
+                if (closeIcon) closeIcon.classList.add('hidden');
+                if (btn) btn.setAttribute('aria-expanded', 'false');
+            } else {
+                menu.classList.remove('hidden');
+                if (openIcon) openIcon.classList.add('hidden');
+                if (closeIcon) closeIcon.classList.remove('hidden');
+                if (btn) btn.setAttribute('aria-expanded', 'true');
+            }
+        };
+    </script>
+
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+            overflow-x: hidden;
+        }
+
+        .hide-scrollbar::-webkit-scrollbar { display: none; }
+        .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        @keyframes pulse-dot {
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(230, 57, 70, 0.7); }
+            70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(230, 57, 70, 0); }
+            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(230, 57, 70, 0); }
+        }
+        .fomo-dot {
+            animation: pulse-dot 2s infinite;
+        }
+
+        @keyframes flash-highlight {
+            0% { background-color: rgba(230, 57, 70, 0.15); }
+            100% { background-color: transparent; }
+        }
+        .receipt-flash {
+            animation: flash-highlight 0.8s ease-out;
+        }
+
+        /* Clean Accordion Arrow Rotation */
+        details > summary {
+            list-style: none;
+        }
+        details > summary::-webkit-details-marker {
+            display: none;
+        }
+        details[open] .accordion-chevron {
+            transform: rotate(180deg);
+        }
+
+        /* Print Media Styles for Official Voucher & Tax Invoice */
+        @media print {
+            header, footer, .no-print {
+                display: none !important;
+            }
+            #unlocked-booking-workspace {
+                display: block !important;
+            }
+            body {
+                background-color: #ffffff !important;
+                color: #000000 !important;
+            }
+            .print-container {
+                box-shadow: none !important;
+                border: 1px solid #cbd5e1 !important;
+                break-inside: avoid;
+            }
+        }
+    </style>
+</head>
+<body class="text-brand-text flex flex-col min-h-screen">
+
+    <!-- ================================================================= -->
+    <!-- COMPONENT 1, 2 & 3: STICKY UNIFIED HEADER                         -->
+    <!-- ================================================================= -->
+    <header class="sticky top-0 w-full z-50 flex flex-col bg-white border-b border-gray-200 shadow-sm no-print">
+        
+        <!-- 1. Top Utility Bar & Nationwide Province Selector -->
+        <div class="bg-slate-900 text-white py-1.5 px-3 sm:px-6">
+            <div class="max-w-7xl mx-auto flex justify-between items-center gap-2 text-[10px] sm:text-[11px]">
+                <a href="club.html" class="flex items-center gap-1.5 font-medium text-gray-200 hover:text-white transition min-w-0">
+                    <span class="w-2 h-2 rounded-full bg-brand-red animate-pulse shrink-0"></span>
+                    <span id="top-bar-club-text" class="truncate">
+                        <strong>HOT BEDS CLUB:</strong> Automatic Enrollment — Complimentary 1st Year &rarr;
+                    </span>
+                </a>
+
+                <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+                    <div class="flex items-center gap-1 bg-white/10 px-2 py-0.5 rounded-full border border-white/15">
+                        <span class="text-brand-red text-[10px]">📍</span>
+                        <label for="region-select" class="sr-only">Select Province</label>
+                        <select id="region-select" class="bg-transparent text-white font-bold text-[10px] sm:text-[11px] focus:outline-none cursor-pointer pr-1">
+                            <option value="ALL" class="text-slate-900 font-bold">All Canada</option>
+                            <option value="ON" class="text-slate-900 font-bold" selected>Ontario (ON)</option>
+                            <option value="BC" class="text-slate-900 font-bold">British Columbia (BC)</option>
+                            <option value="AB" class="text-slate-900 font-bold">Alberta (AB)</option>
+                            <option value="QC" class="text-slate-900 font-bold">Quebec (QC)</option>
+                            <option value="PR" class="text-slate-900 font-bold">Prairies (MB/SK)</option>
+                            <option value="AT" class="text-slate-900 font-bold">Atlantic (NS/NB/NL)</option>
+                        </select>
+                    </div>
+                    <span class="font-bold text-gray-300 hidden md:inline">CAD $</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. Main Sticky Navigation Bar, Hot Beds Club Pill & 44x44px Mobile Menu -->
+        <div class="max-w-7xl mx-auto w-full px-3 sm:px-6 lg:px-8 relative bg-white">
+            <div class="flex justify-between items-center h-16 sm:h-20 gap-2">
+                
+                <!-- Brand Logo -->
+                <div class="flex-shrink-0 flex items-center">
+                    <a href="index.html" class="flex items-center">
+                        <img src="LOGO.png" alt="Hotbeds.ca" class="h-9 sm:h-12 md:h-14 w-auto object-contain" onerror="this.onerror=null; this.outerHTML='<span class=\'font-black text-2xl sm:text-3xl tracking-tighter text-brand-text uppercase\'>Hot<span class=\'text-brand-red\'>beds</span><span class=\'text-xs font-bold text-gray-400\'>.ca</span></span>'">
+                    </a>
+                </div>
+                
+                <!-- Desktop Navigation Links -->
+                <nav class="hidden lg:flex items-center space-x-6 xl:space-x-7">
+                    <a href="cities.html" class="text-brand-text hover:text-brand-red font-bold transition-colors uppercase text-[11px] tracking-widest">Cities</a>
+                    <a href="results.html" class="text-brand-text hover:text-brand-red font-bold transition-colors uppercase text-[11px] tracking-widest">Search Stays</a>
+                    <a href="corporate.html" class="text-brand-text hover:text-brand-red font-bold transition-colors uppercase text-[11px] tracking-widest">Corporate Desk</a>
+                    <a href="partners.html" class="text-brand-text hover:text-brand-red font-bold transition-colors uppercase text-[11px] tracking-widest">Partner Network</a>
+                    <a href="manage-booking.html" class="text-brand-red font-black transition-colors uppercase text-[11px] tracking-widest border-b-2 border-brand-red pb-1">My Booking</a>
+                    <a href="club.html" class="text-brand-text hover:text-brand-red font-bold transition-colors uppercase text-[11px] tracking-widest">Hot Beds Club</a>
+                    <a href="legal.html" class="text-gray-400 hover:text-brand-text font-bold transition-colors uppercase text-[10px] tracking-widest">Legal</a>
+                </nav>
+                
+                <!-- Right CTA: Hot Beds Club Pill + 44x44px Mobile Menu Button -->
+                <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+                    <!-- HEADER PILL: Hot Beds Club -->
+                    <a href="club.html" id="header-club-btn" class="group flex items-center gap-2 bg-brand-text hover:bg-black text-white p-1 pr-3 sm:pr-4 rounded-full shadow-sm border border-gray-800 transition-all">
+                        <div class="w-7 h-7 sm:w-8 sm:h-8 bg-brand-red rounded-full flex items-center justify-center shadow-inner group-hover:scale-105 transition-transform shrink-0">
+                            <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"></path></svg>
+                        </div>
+                        <div class="flex flex-col justify-center text-left">
+                            <div class="flex items-center gap-1.5">
+                                <span id="header-club-title" class="text-[9px] sm:text-[10px] font-extrabold uppercase tracking-wider text-white leading-none">Hot Beds Club</span>
+                            </div>
+                            <span id="header-club-sub" class="text-[8px] sm:text-[9px] font-bold text-gray-300 uppercase tracking-wider mt-0.5">
+                                JOIN FREE
+                            </span>
+                        </div>
+                    </a>
+
+                    <!-- 44x44px (w-11 h-11) Mobile Hamburger Toggle Button with ☰ to ✕ Icon Swap -->
+                    <button type="button" id="mobile-menu-btn" onclick="window.toggleMobileMenu()" aria-label="Toggle Navigation Menu" aria-expanded="false" class="lg:hidden w-11 h-11 rounded-xl bg-gray-100 hover:bg-gray-200 border border-gray-200 flex items-center justify-center text-brand-text hover:text-brand-red focus:outline-none transition shrink-0">
+                        <span id="menu-icon-open" class="text-xl font-black leading-none pointer-events-none select-none">☰</span>
+                        <span id="menu-icon-close" class="text-xl font-black leading-none pointer-events-none select-none hidden">✕</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Mobile Dropdown Navigation Drawer -->
+            <div id="mobile-menu" class="hidden lg:hidden absolute top-full left-0 right-0 w-full bg-white border-b-2 border-gray-200 shadow-2xl z-50 flex flex-col divide-y divide-gray-100">
+                <a href="cities.html" onclick="window.toggleMobileMenu(true)" class="px-5 py-3.5 text-brand-text font-extrabold hover:bg-gray-50 uppercase tracking-widest text-xs flex justify-between items-center">
+                    <span>Canadian Cities Directory</span>
+                    <span class="text-gray-400">&rarr;</span>
+                </a>
+                <a href="results.html" onclick="window.toggleMobileMenu(true)" class="px-5 py-3.5 text-brand-text font-extrabold hover:bg-gray-50 uppercase tracking-widest text-xs flex justify-between items-center">
+                    <span>Search Hotel Inventory</span>
+                    <span class="text-gray-400">&rarr;</span>
+                </a>
+                <a href="corporate.html" onclick="window.toggleMobileMenu(true)" class="px-5 py-3.5 text-brand-text font-extrabold hover:bg-gray-50 uppercase tracking-widest text-xs flex justify-between items-center">
+                    <span>Corporate &amp; Group Desk (5+ Rooms)</span>
+                    <span class="text-gray-400">&rarr;</span>
+                </a>
+                <a href="partners.html" onclick="window.toggleMobileMenu(true)" class="px-5 py-3.5 text-brand-text font-extrabold hover:bg-gray-50 uppercase tracking-widest text-xs flex justify-between items-center">
+                    <span>Partner Network</span>
+                    <span class="text-gray-400">&rarr;</span>
+                </a>
+                <a href="manage-booking.html" onclick="window.toggleMobileMenu(true)" class="px-5 py-3.5 bg-red-50/60 text-brand-red font-black uppercase tracking-widest text-xs flex justify-between items-center">
+                    <span>Manage My Booking &amp; Voucher</span>
+                    <span class="text-brand-red">Active</span>
+                </a>
+                <a href="club.html" onclick="window.toggleMobileMenu(true)" class="px-5 py-3.5 bg-slate-900 text-white font-black uppercase tracking-widest text-xs flex justify-between items-center">
+                    <span>★ Hot Beds Club</span>
+                    <span class="text-brand-red">&rarr;</span>
+                </a>
+                <a href="legal.html" onclick="window.toggleMobileMenu(true)" class="px-5 py-3 text-gray-500 font-bold hover:bg-gray-50 uppercase tracking-widest text-[11px] flex justify-between items-center">
+                    <span>Legal &amp; Privacy</span>
+                    <span class="text-gray-400">&rarr;</span>
+                </a>
+            </div>
+        </div>
+
+        <!-- 3. Quick-Switch Canadian City Guide Pills Bar -->
+        <div class="bg-gray-50 border-t border-gray-100 py-2">
+            <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+                <div class="flex gap-2 overflow-x-auto hide-scrollbar items-center">
+                    <span class="text-[10px] font-extrabold text-gray-400 uppercase tracking-widest mr-1 hidden sm:inline whitespace-nowrap">
+                        City Guides:
+                    </span>
+                    <div id="city-pills-container" class="flex gap-1.5 sm:gap-2 items-center">
+                        <!-- Dynamically populated by JS -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- ================================================================= -->
+    <!-- MAIN WORKSPACE: PROGRESSIVE DISCLOSURE (LOOKUP FIRST -> REVEAL)   -->
+    <!-- ================================================================= -->
+    <main class="flex-grow w-full max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 py-6 sm:py-10 space-y-6">
+
+        <!-- ============================================================= -->
+        <!-- COMPONENT 4: SINGLE-FOCUS RESERVATION LOOKUP GATE (NO TABS)   -->
+        <!-- Appears FIRST on load. Collapses into a 1-line bar once       -->
+        <!-- the user finds their booking and unlocks the dashboard below. -->
+        <!-- ============================================================= -->
+        <section id="lookup-hero-section" class="no-print">
+            
+            <!-- Compact Collapsed Bar (Shown ONLY after booking is unlocked below) -->
+            <div id="lookup-collapsed-bar" class="hidden bg-slate-900 text-white rounded-2xl px-4 py-3 sm:px-6 sm:py-3.5 shadow-soft flex flex-wrap justify-between items-center gap-3">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0"></span>
+                    <p class="text-xs sm:text-sm font-bold truncate">
+                        Viewing Reservation <span id="collapsed-ref-label" class="font-mono font-black text-brand-red"></span> • <span id="collapsed-hotel-label" class="text-gray-200"></span>
+                    </p>
+                </div>
+                <div class="flex items-center gap-2 w-full sm:w-auto justify-end">
+                    <button type="button" onclick="window.expandLookupGate()" class="text-[11px] font-extrabold uppercase tracking-wider bg-brand-red hover:bg-brand-redDark text-white px-3.5 py-1.5 rounded-xl transition">
+                        Lookup Another Stay
+                    </button>
+                </div>
+            </div>
+
+            <!-- Primary Expanded Lookup Hero Card (Shown First on Page Load) -->
+            <div id="lookup-expanded-card" class="max-w-3xl mx-auto bg-white rounded-3xl border border-gray-200 shadow-soft-xl overflow-hidden">
+                
+                <!-- Dark Header Banner -->
+                <div class="bg-slate-900 text-white p-6 sm:p-8 relative overflow-hidden">
+                    <div class="relative z-10">
+                        <div class="inline-flex items-center gap-2 bg-white/10 border border-white/15 px-3 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-widest text-gray-200 mb-3">
+                            <span>Reservation &amp; Voucher Retrieval</span>
+                        </div>
+                        <h1 class="text-2xl sm:text-3xl font-black tracking-tight leading-tight">
+                            Find Your Reservation
+                        </h1>
+                        <p class="text-xs sm:text-sm text-gray-300 mt-1.5 max-w-xl">
+                            Enter your Hotbeds booking reference and the guest email address used at booking to view your voucher and itemized receipt.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Tab-Free Lookup Form -->
+                <div class="p-5 sm:p-8 space-y-6">
+                    <form id="reservation-lookup-form" class="space-y-4">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label for="lookup-ref" class="text-[11px] font-extrabold text-gray-500 uppercase tracking-wider block mb-1.5">
+                                    Booking Reference Number
+                                </label>
+                                <div class="relative">
+                                    <input type="text" id="lookup-ref" placeholder="e.g. HB-123456" value="" required class="w-full p-4 pl-10 rounded-2xl bg-gray-50 border-2 border-gray-200 focus:border-brand-red focus:bg-white text-sm sm:text-base font-mono font-black uppercase text-brand-text outline-none transition">
+                                    <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-brand-red font-black text-sm">#</span>
+                                </div>
+                            </div>
+
+                            <div>
+                                <label for="lookup-email" class="text-[11px] font-extrabold text-gray-500 uppercase tracking-wider block mb-1.5">
+                                    Registered Guest Email
+                                </label>
+                                <div class="relative">
+                                    <input type="email" id="lookup-email" placeholder="name@domain.com" value="" required class="w-full p-4 pl-10 rounded-2xl bg-gray-50 border-2 border-gray-200 focus:border-brand-red focus:bg-white text-sm sm:text-base font-semibold text-brand-text outline-none transition">
+                                    <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-sm">✉</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Error Banner (Shown if empty/invalid) -->
+                        <div id="lookup-error-msg" class="hidden bg-red-50 border border-red-200 text-brand-red text-xs font-bold p-3.5 rounded-xl">
+                            Please enter your Hotbeds booking reference and the guest email address used at booking.
+                        </div>
+
+                        <button type="submit" class="w-full bg-brand-red hover:bg-brand-redDark text-white font-black text-xs sm:text-sm uppercase tracking-widest py-4 px-6 rounded-2xl shadow-lg transition transform active:scale-[0.99] flex items-center justify-center gap-2">
+                            <span>Find My Booking &amp; Generate Voucher</span>
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M14 5l7 7m0 0l-7 7m7-7H3"></path></svg>
+                        </button>
+                    </form>
+
+                </div>
+            </div>
+        </section>
+
+        <!-- ============================================================= -->
+        <!-- UNLOCKED BOOKING WORKSPACE (HIDDEN UNTIL USER FINDS BOOKING)  -->
+        <!-- ============================================================= -->
+        <div id="unlocked-booking-workspace" class="hidden space-y-6 sm:space-y-8">
+
+            <!-- COMPONENT 6: RESERVATION STATUS BAR & PRINTABLE VOUCHER HEADER -->
+            <section class="bg-white rounded-3xl border border-gray-200 p-4 sm:p-6 shadow-soft print-container">
+                <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
+                    
+                    <!-- Mobile-Clean 2x2 Status Pill Grid -->
+                    <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full lg:w-auto">
+                        <span id="voucher-status-badge" class="col-span-2 sm:col-span-1 inline-flex items-center justify-center sm:justify-start gap-1.5 bg-gray-100 text-gray-700 border border-gray-300 px-3.5 py-2 rounded-xl text-[11px] font-black uppercase tracking-wider">—</span>
+                        <div class="bg-gray-100 border border-gray-200 px-3 py-2 rounded-xl text-xs font-bold text-gray-600 text-center sm:text-left">
+                            Ref: <strong id="display-booking-ref" class="text-brand-text font-mono"></strong>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-2 w-full lg:w-auto no-print">
+                        <button type="button" onclick="window.print()" class="w-full lg:w-auto bg-brand-text hover:bg-black text-white font-extrabold text-xs uppercase tracking-widest px-5 py-3 rounded-xl transition flex items-center justify-center gap-2 shadow-sm">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path></svg>
+                            <span>Print Official Voucher</span>
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ========================================================= -->
+            <!-- RESPONSIVE 12-COLUMN GRID (CLEAN MOBILE STACKING)         -->
+            <!-- ========================================================= -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 items-start">
+
+                <!-- LEFT / PRIMARY COLUMN (8 COLS ON DESKTOP) -->
+                <div class="lg:col-span-8 space-y-6 sm:space-y-8">
+
+                    <!-- COMPONENT 7: VERIFIED PROPERTY & ROOM SUMMARY CARD -->
+                    <section class="bg-white rounded-3xl border border-gray-200 overflow-hidden shadow-soft print-container">
+                        <div class="grid grid-cols-1 md:grid-cols-12">
+                            <div class="md:col-span-5 relative h-48 md:h-auto bg-gray-900">
+                                <img id="summary-hotel-img" src="" alt="Booked Property" class="hidden w-full h-full object-cover">
+                                <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent"></div>
+                                <span id="summary-hotel-rating" class="hidden absolute top-3 left-3 bg-white/95 text-brand-text text-xs font-black px-2.5 py-1 rounded-lg shadow"></span>
+                                <span id="summary-nights-pill" class="absolute top-3 right-3 bg-slate-900/90 text-white text-xs font-black px-3 py-1 rounded-full"></span>
+                                <div class="absolute bottom-3 left-3 right-3">
+                                    <span id="summary-room-badge" class="inline-block bg-brand-red text-white text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded"></span>
+                                </div>
+                            </div>
+
+                            <div class="md:col-span-7 p-5 sm:p-6 flex flex-col justify-between space-y-4">
+                                <div>
+                                    <span id="summary-city-tag" class="text-[10px] font-extrabold uppercase tracking-wider text-brand-red"></span>
+                                    <h2 id="summary-hotel-name" class="text-xl sm:text-2xl font-black text-brand-text tracking-tight leading-snug"></h2>
+                                    <p id="summary-hotel-address" class="text-xs text-gray-500 font-medium mt-1"></p>
+                                </div>
+
+                                <!-- Check-In / Check-Out Side-by-Side Box -->
+                                <div class="grid grid-cols-2 gap-2.5 bg-gray-50 border border-gray-200/80 rounded-2xl p-3">
+                                    <div>
+                                        <span class="text-[9px] sm:text-[10px] font-extrabold text-gray-400 uppercase tracking-wider block">Check-In</span>
+                                        <span id="summary-checkin-date" class="text-xs sm:text-sm font-black text-brand-text block mt-0.5">—</span>
+                                        <span id="summary-arrival-window-badge" class="text-[10px] font-bold text-emerald-700 block truncate mt-0.5"></span>
+                                    </div>
+                                    <div class="border-l border-gray-200 pl-2.5">
+                                        <span class="text-[9px] sm:text-[10px] font-extrabold text-gray-400 uppercase tracking-wider block">Check-Out</span>
+                                        <span id="summary-checkout-date" class="text-xs sm:text-sm font-black text-brand-text block mt-0.5">—</span>
+                                    </div>
+                                </div>
+
+                                <!-- Guest Name & Quick Links -->
+                                <div class="flex flex-wrap justify-between items-center gap-2 pt-2 border-t border-gray-100 text-xs">
+                                    <div class="text-gray-600 font-semibold">
+                                        Guest: <strong id="summary-guest-name" class="text-brand-text"></strong>
+                                        <span id="summary-cotraveler-display" class="text-gray-400"></span>
+                                    </div>
+                                    <div class="flex items-center gap-3 no-print">
+                                        <a id="summary-hotel-link" href="#" class="font-extrabold text-brand-red hover:underline uppercase tracking-wider text-[11px]">
+                                            Hotel Details &rarr;
+                                        </a>
+                                        <a id="summary-city-link" href="#" class="font-extrabold text-brand-text hover:text-brand-red uppercase tracking-wider text-[11px]">
+                                            City Guide &rarr;
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- COMPONENT 15: DIGITAL ITINERARY EXPORT STRIP (3-COL SYMMETRICAL MOBILE BAR) -->
+                    <section class="bg-white rounded-2xl border border-gray-200 p-3 sm:p-4 shadow-soft no-print">
+                        <div class="grid grid-cols-3 gap-2">
+                            <button type="button" onclick="window.downloadICSFile()" class="bg-slate-900 hover:bg-black text-white font-extrabold text-[10px] sm:text-xs uppercase tracking-wider py-3 px-2 rounded-xl transition text-center truncate">
+                                📅 .ICS Calendar
+                            </button>
+                            <button type="button" onclick="window.print()" class="bg-gray-100 hover:bg-gray-200 text-brand-text font-extrabold text-[10px] sm:text-xs uppercase tracking-wider py-3 px-2 rounded-xl transition text-center truncate">
+                                🖨️ Tax Receipt
+                            </button>
+                            <button type="button" id="copy-itinerary-btn" onclick="window.copyShareableItinerary()" class="bg-gray-100 hover:bg-gray-200 text-brand-text font-extrabold text-[10px] sm:text-xs uppercase tracking-wider py-3 px-2 rounded-xl transition text-center truncate">
+                                🔗 Share Link
+                            </button>
+                        </div>
+                    </section>
+
+                    <!-- COMPONENT 18: FRONT DESK CHECK-IN CHECKLIST -->
+                    <div class="grid grid-cols-1 gap-4 sm:gap-6">
+                        
+                        <!-- Component 18: Front Desk Check-In Checklist Accordion -->
+                        <details class="bg-white rounded-3xl border border-gray-200 shadow-soft overflow-hidden group" open>
+                            <summary class="p-5 cursor-pointer flex justify-between items-center gap-3 select-none">
+                                <div class="flex items-center gap-2.5">
+                                    <span class="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center font-black text-xs shrink-0">✓</span>
+                                    <div>
+                                        <h3 class="text-sm font-black uppercase tracking-wider text-brand-text">Front Desk Check-In Checklist</h3>
+                                        <p class="text-[11px] text-gray-500">3-Step Express Keycard Handover</p>
+                                    </div>
+                                </div>
+                                <span class="accordion-chevron text-xs font-black text-gray-400 transition-transform">▼</span>
+                            </summary>
+                            <div class="px-5 pb-5 pt-2 border-t border-gray-100">
+                                <ol class="space-y-2 text-xs text-gray-600">
+                                    <li class="flex items-start gap-2">
+                                        <span class="w-4 h-4 rounded-full bg-gray-100 text-brand-text font-black text-[10px] flex items-center justify-center shrink-0 mt-0.5">1</span>
+                                        <span><strong>Photo ID:</strong> Gov ID matching <strong id="checklist-guest-name" class="text-brand-text"></strong>.</span>
+                                    </li>
+                                    <li class="flex items-start gap-2">
+                                        <span class="w-4 h-4 rounded-full bg-gray-100 text-brand-text font-black text-[10px] flex items-center justify-center shrink-0 mt-0.5">2</span>
+                                        <span><strong>Incidentals:</strong> Credit or Visa/MC Debit for standard property hold.</span>
+                                    </li>
+                                    <li class="flex items-start gap-2">
+                                        <span class="w-4 h-4 rounded-full bg-gray-100 text-brand-text font-black text-[10px] flex items-center justify-center shrink-0 mt-0.5">3</span>
+                                        <span><strong>Reference:</strong> Quote <strong id="checklist-ref" class="text-brand-red font-mono"></strong>.</span>
+                                    </li>
+                                </ol>
+                            </div>
+                        </details>
+                    </div>
+
+                </div>
+
+                <!-- RIGHT COLUMN (4 COLS ON DESKTOP): RECEIPT, CANCELLATION & SUPPORT -->
+                <div class="lg:col-span-4 space-y-6 sm:space-y-8">
+
+                    <!-- COMPONENT 8: ITEMIZED PAYMENT RECEIPT -->
+                    <section id="official-tax-receipt" class="bg-white rounded-3xl border-2 border-gray-200 overflow-hidden shadow-soft-lg print-container">
+                        <div class="bg-slate-900 text-white p-5 border-b border-gray-800">
+                            <div class="flex justify-between items-center">
+                                <span class="text-[10px] font-extrabold uppercase tracking-widest text-brand-red">Itemized Receipt</span>
+                            </div>
+                            <h3 class="text-lg font-black tracking-tight mt-1">Payment Summary</h3>
+                        </div>
+
+                        <div class="p-5 space-y-4">
+                            <!-- Corporate Bill-To Block -->
+                            <div class="bg-gray-50 border border-gray-200 rounded-xl p-3 text-xs">
+                                <div class="flex justify-between items-center">
+                                    <span class="text-[9px] font-extrabold uppercase tracking-wider text-gray-400">Corporate Bill-To</span>
+                                    
+                                </div>
+                                <div id="receipt-company-display" class="font-black text-brand-text mt-0.5"></div>
+                                <div id="receipt-project-display" class="text-[11px] text-gray-500 font-medium"></div>
+                            </div>
+
+                            <!-- Itemized Lines -->
+                            <div class="space-y-2.5 text-xs border-b border-gray-200 pb-4">
+                                <div class="flex justify-between items-center">
+                                    <span id="receipt-room-line-label" class="text-gray-600 font-semibold">Room Rate</span>
+                                    <span id="receipt-room-subtotal" class="font-bold text-brand-text">—</span>
+                                </div>
+
+                                <!-- Local Perks Discount Row -->
+                                <div id="receipt-perks-discount-row" class="hidden justify-between items-center text-emerald-700 bg-emerald-50 px-2.5 py-1.5 rounded-lg border border-emerald-200">
+                                    <span class="font-extrabold">✓ Local perks included</span>
+                                    <span id="receipt-perks-discount-amount" class="font-black">-$0.00</span>
+                                </div>
+
+
+                                <!-- Eco Fee Row (shown ONLY when the property charges one) -->
+                                <div id="receipt-eco-row" class="hidden justify-between items-center text-amber-900 bg-amber-50/70 px-2.5 py-1.5 rounded-lg border border-amber-200/80">
+                                    <div>
+                                        <span id="receipt-eco-label" class="font-bold block">Eco Fee</span>
+                                    </div>
+                                    <span id="receipt-eco-amount" class="font-extrabold">$0.00</span>
+                                </div>
+
+                                <!-- Tax Rows (rendered from the stored booking) -->
+                                <div id="receipt-tax-rows" class="space-y-2.5"></div>
+                            </div>
+
+                            <!-- Grand Total -->
+                            <div class="flex justify-between items-end pt-1">
+                                <div>
+                                    <span class="text-[10px] font-extrabold uppercase tracking-wider text-gray-400 block">Total Charged (CAD)</span>
+                                    <span id="receipt-payment-label" class="text-[11px] font-bold text-emerald-700"></span>
+                                </div>
+                                <div class="text-right">
+                                    <span id="receipt-grand-total" class="text-3xl font-black text-brand-text tracking-tight">—</span>
+                                    <span class="text-[10px] font-bold text-gray-400 block">As charged at booking</span>
+                                </div>
+                            </div>
+
+                            <div class="bg-gray-50 border border-gray-200 rounded-xl p-2.5 text-[10px] text-gray-500 font-medium leading-relaxed">
+                                Amounts shown are exactly as charged at the time of booking.
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- COMPONENT 16: CANCELLATION TERMS -->
+                    <section class="bg-white rounded-3xl border border-gray-200 p-5 sm:p-6 shadow-soft space-y-3.5 no-print">
+                        <div>
+                            <h3 class="text-base font-black text-brand-text tracking-tight mt-0.5">Cancellation</h3>
+                        </div>
+
+                        <p id="cancellation-terms-text" class="text-xs text-gray-600 leading-relaxed"></p>
+
+                        <button type="button" id="cancel-stay-btn" onclick="window.openCancelModal()" class="w-full bg-gray-100 hover:bg-red-50 hover:text-brand-red border border-gray-200 text-gray-700 font-extrabold text-xs uppercase tracking-wider py-3 rounded-xl transition">
+                            Cancel This Stay
+                        </button>
+                    </section>
+
+                    <!-- COMPONENT 20A: 24/7 PRIORITY SUPPORT & GROUP BLOCK ESCALATION -->
+                    <section class="bg-white rounded-3xl border border-gray-200 p-5 sm:p-6 shadow-soft space-y-3 no-print">
+                        <div class="flex justify-between items-center">
+                            <span class="bg-red-50 text-brand-red text-[10px] font-black uppercase px-2.5 py-1 rounded-full">24/7 Priority Desk</span>
+                        </div>
+                        <h3 class="text-base font-black text-brand-text tracking-tight">Need 5+ Rooms for a Crew or Team?</h3>
+                        <p class="text-xs text-gray-500 leading-relaxed">
+                            Expand this reservation into a corporate or tournament block.
+                        </p>
+                        <a href="corporate.html" class="block w-full bg-brand-text hover:bg-black text-white font-black text-xs uppercase tracking-widest py-3 rounded-xl text-center transition">
+                            Escalate to Corporate Desk &rarr;
+                        </a>
+                    </section>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </main>
+
+    <!-- ================================================================= -->
+    <!-- CANCELLATION CONFIRMATION MODAL                                   -->
+    <!-- ================================================================= -->
+    <div id="cancel-modal" class="fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 border border-gray-200 shadow-2xl space-y-4">
+            <div class="flex justify-between items-start">
+                <div>
+                    <h3 class="text-xl font-black text-brand-text mt-0.5">Cancel This Stay?</h3>
+                </div>
+                <button type="button" onclick="window.closeCancelModal()" class="text-gray-400 hover:text-gray-700 font-black text-lg">&times;</button>
+            </div>
+
+            <p class="text-xs text-gray-600 leading-relaxed">
+                Booking <strong id="modal-ref-display" class="text-brand-text"></strong>
+            </p>
+            <p id="cancel-terms-text" class="text-xs text-gray-600 leading-relaxed"></p>
+
+            <p id="cancel-error" class="hidden text-xs font-bold text-brand-red bg-red-50 border border-red-200 rounded-xl p-3"></p>
+
+            <div class="space-y-2.5 pt-2">
+                <button type="button" id="confirm-cancel-btn" onclick="window.processCancellationRequest()" class="w-full bg-red-50 hover:bg-red-100 text-brand-red border border-red-200 font-extrabold text-xs uppercase tracking-wider py-3 px-4 rounded-xl transition disabled:opacity-50">
+                    Confirm Cancellation
+                </button>
+                <button type="button" onclick="window.closeCancelModal()" class="w-full text-xs font-bold text-gray-400 hover:text-gray-600 py-2">
+                    Return to My Booking
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================================================================= -->
+    <!-- FOOTER -->
+    <!-- ================================================================= -->
+    <footer class="bg-white border-t border-gray-200 pt-10 pb-8 mt-auto no-print">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            
+            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-8 mb-10">
+                <div>
+                    <img src="LOGO.png" alt="Hotbeds" class="h-8 mb-3 object-contain" onerror="this.onerror=null; this.outerHTML='<span class=\'font-extrabold text-xl text-brand-text uppercase\'>Hot<span class=\'text-brand-red\'>beds</span>.ca</span>'">
+                    <p class="text-xs text-gray-500 leading-relaxed mb-3">
+                        Canadian hotel reservation platform with curated local partner perks across every major Canadian city.
+                    </p>
+                    <a href="index.html" class="text-xs font-extrabold text-brand-red hover:underline">&larr; Back to Search</a>
+                </div>
+                <div>
+                    <h5 class="text-xs font-extrabold uppercase tracking-widest text-brand-text mb-3">Major Canadian Hubs</h5>
+                    <ul class="space-y-2 text-xs text-gray-500 font-medium">
+                        <li><a href="city.html?city=Hamilton" class="hover:text-brand-red">Hamilton &amp; Burlington, ON</a></li>
+                        <li><a href="city.html?city=Toronto" class="hover:text-brand-red">Downtown Toronto, ON</a></li>
+                        <li><a href="city.html?city=Vancouver" class="hover:text-brand-red">Vancouver &amp; Whistler, BC</a></li>
+                        <li><a href="city.html?city=Calgary" class="hover:text-brand-red">Calgary &amp; Banff, AB</a></li>
+                        <li><a href="city.html?city=Montreal" class="hover:text-brand-red">Montreal &amp; Quebec City, QC</a></li>
+                        <li><a href="cities.html" class="text-brand-text font-bold hover:text-brand-red">View All Canadian Cities &rarr;</a></li>
+                    </ul>
+                </div>
+                <div>
+                    <h5 class="text-xs font-extrabold uppercase tracking-widest text-brand-text mb-3">Programs &amp; B2B</h5>
+                    <ul class="space-y-2 text-xs text-gray-500 font-medium">
+                        <li><a href="club.html" class="text-brand-red font-bold hover:underline">Hot Beds Club</a></li>
+                        <li><a href="corporate.html" class="hover:text-brand-red">Corporate &amp; Group Desk (5+ Rooms)</a></li>
+                        <li><a href="partners.html" class="hover:text-brand-red">Local Partner Network</a></li>
+                    </ul>
+                </div>
+                <div>
+                    <h5 class="text-xs font-extrabold uppercase tracking-widest text-brand-text mb-3">Legal &amp; Privacy</h5>
+                    <ul class="space-y-2 text-xs text-gray-500 font-medium">
+                        <li><a href="legal.html#privacy" class="hover:text-brand-red">Privacy &amp; Cookie Policy (PIPEDA)</a></li>
+                        <li><a href="legal.html#terms" class="hover:text-brand-red">Reservation Terms &amp; Conditions</a></li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="border-t border-gray-100 pt-6 flex flex-col sm:flex-row justify-between items-center gap-4 text-[11px] text-gray-400 font-medium">
+                <p>&copy; 2026 Hotbeds Inc. All rights reserved.</p>
+            </div>
+        </div>
+    </footer>
+
+    <!-- ================================================================= -->
+    <!-- BOOKING LOOKUP, VOUCHER & CANCELLATION -->
+    <!-- ================================================================= -->
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+
+            // --- 1. CITY PILLS (navigation only) ---
+            const NATIONWIDE_CITIES = [
+                { slug: 'Hamilton', label: 'Hamilton, ON', prov: 'ON' },
+                { slug: 'Toronto', label: 'Toronto, ON', prov: 'ON' },
+                { slug: 'Burlington', label: 'Burlington & Oakville, ON', prov: 'ON' },
+                { slug: 'Niagara-Falls', label: 'Niagara Falls, ON', prov: 'ON' },
+                { slug: 'Ottawa', label: 'Ottawa, ON', prov: 'ON' },
+                { slug: 'Vancouver', label: 'Vancouver, BC', prov: 'BC' },
+                { slug: 'Victoria', label: 'Victoria, BC', prov: 'BC' },
+                { slug: 'Whistler', label: 'Whistler, BC', prov: 'BC' },
+                { slug: 'Calgary', label: 'Calgary, AB', prov: 'AB' },
+                { slug: 'Banff', label: 'Banff & Canmore, AB', prov: 'AB' },
+                { slug: 'Edmonton', label: 'Edmonton, AB', prov: 'AB' },
+                { slug: 'Montreal', label: 'Montreal, QC', prov: 'QC' },
+                { slug: 'Quebec-City', label: 'Quebec City, QC', prov: 'QC' },
+                { slug: 'Winnipeg', label: 'Winnipeg, MB', prov: 'PR' },
+                { slug: 'Halifax', label: 'Halifax, NS', prov: 'AT' }
+            ];
+
+            const regionSelect = document.getElementById('region-select');
+            function renderCityPills(regionCode) {
+                const container = document.getElementById('city-pills-container');
+                container.innerHTML = '';
+                const prioritized = regionCode === 'ALL'
+                    ? NATIONWIDE_CITIES.slice(0, 8)
+                    : [
+                        ...NATIONWIDE_CITIES.filter(c => c.prov === regionCode),
+                        ...NATIONWIDE_CITIES.filter(c => c.prov !== regionCode)
+                      ].slice(0, 8);
+
+                prioritized.forEach(cityObj => {
+                    const a = document.createElement('a');
+                    a.href = `city.html?city=${encodeURIComponent(cityObj.slug)}`;
+                    a.className = 'px-3 py-1 rounded-full bg-white border border-gray-200 text-xs font-semibold text-gray-700 hover:text-brand-red hover:border-brand-red hover:bg-red-50 transition-all whitespace-nowrap shadow-sm';
+                    a.textContent = cityObj.label;
+                    container.appendChild(a);
+                });
+            }
+
+            regionSelect.value = 'ON';
+            renderCityPills('ON');
+            regionSelect.addEventListener('change', (e) => {
+                renderCityPills(e.target.value);
+            });
+
+            // --- 2. BOOKING LOOKUP (server-side; nothing is invented here) ---
+            let activeBooking = null;
+            let lookupEmail = '';
+
+            const lookupForm = document.getElementById('reservation-lookup-form');
+            const expandedCard = document.getElementById('lookup-expanded-card');
+            const collapsedBar = document.getElementById('lookup-collapsed-bar');
+            const unlockedWorkspace = document.getElementById('unlocked-booking-workspace');
+            const errBox = document.getElementById('lookup-error-msg');
+
+            // Pre-fill the reference when the page is opened with ?ref=
+            const pageParams = new URLSearchParams(window.location.search);
+            if (pageParams.get('ref')) {
+                document.getElementById('lookup-ref').value = pageParams.get('ref');
+            }
+
+            function money(v) { return `$${Number(v).toFixed(2)}`; }
+
+            function fmtDate(isoStr) {
+                const d = new Date(isoStr + 'T12:00:00');
+                return isNaN(d) ? isoStr : d.toLocaleDateString('en-CA', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+            }
+
+            function fmtDateTime(isoStr) {
+                const d = new Date(isoStr);
+                return isNaN(d) ? isoStr : d.toLocaleString('en-CA', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+            }
+
+            async function loadBooking(ref, email) {
+                const res = await fetch(`/api/booking?ref=${encodeURIComponent(ref)}&email=${encodeURIComponent(email)}`);
+                if (!res.ok) return null;
+                const j = await res.json();
+                return j && j.data ? j.data : null;
+            }
+
+            lookupForm.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const refInput = document.getElementById('lookup-ref').value.trim().toUpperCase();
+                const emailInput = document.getElementById('lookup-email').value.trim();
+                if (!refInput || !emailInput) {
+                    errBox.textContent = 'Please enter your Hotbeds booking reference and the guest email address used at booking.';
+                    errBox.classList.remove('hidden');
+                    return;
+                }
+                errBox.classList.add('hidden');
+                const submitBtn = lookupForm.querySelector('button[type="submit"]');
+                submitBtn.disabled = true;
+                submitBtn.classList.add('opacity-50');
+                try {
+                    const booking = await loadBooking(refInput, emailInput);
+                    if (!booking) {
+                        errBox.textContent = 'We could not find a booking with that reference and email. Check both and try again.';
+                        errBox.classList.remove('hidden');
+                        return;
+                    }
+                    activeBooking = booking;
+                    lookupEmail = emailInput;
+                    renderBooking();
+                    expandedCard.classList.add('hidden');
+                    collapsedBar.classList.remove('hidden');
+                    unlockedWorkspace.classList.remove('hidden');
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                } catch (err) {
+                    errBox.textContent = 'We could not look up your booking right now. Please try again.';
+                    errBox.classList.remove('hidden');
+                } finally {
+                    submitBtn.disabled = false;
+                    submitBtn.classList.remove('opacity-50');
+                }
+            });
+
+            window.expandLookupGate = function() {
+                collapsedBar.classList.add('hidden');
+                unlockedWorkspace.classList.add('hidden');
+                expandedCard.classList.remove('hidden');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            };
+
+            // --- 3. RENDER THE BOOKING (display only — nothing is computed here) ---
+            function setStatusBadge(status) {
+                const badge = document.getElementById('voucher-status-badge');
+                const s = (status || '').toLowerCase();
+                if (s === 'ok' || s === 'confirmed') {
+                    badge.className = 'col-span-2 sm:col-span-1 inline-flex items-center justify-center sm:justify-start gap-1.5 bg-emerald-100 text-emerald-800 border border-emerald-300 px-3.5 py-2 rounded-xl text-[11px] font-black uppercase tracking-wider';
+                    badge.textContent = 'CONFIRMED';
+                } else if (s === 'cancelled' || s === 'canceled') {
+                    badge.className = 'col-span-2 sm:col-span-1 inline-flex items-center justify-center sm:justify-start gap-1.5 bg-gray-100 text-gray-700 border border-gray-300 px-3.5 py-2 rounded-xl text-[11px] font-black uppercase tracking-wider';
+                    badge.textContent = 'CANCELLED';
+                } else {
+                    badge.className = 'col-span-2 sm:col-span-1 inline-flex items-center justify-center sm:justify-start gap-1.5 bg-amber-100 text-amber-900 border border-amber-300 px-3.5 py-2 rounded-xl text-[11px] font-black uppercase tracking-wider';
+                    badge.textContent = (status || 'UNKNOWN').toUpperCase();
+                }
+            }
+
+            function renderBooking() {
+                const b = activeBooking;
+                const hotel = b.hotel || {};
+                const room = b.room || {};
+                const price = b.price || {};
+                const nights = b.nights || 1;
+
+                document.getElementById('collapsed-ref-label').textContent = b.booking_ref;
+                document.getElementById('collapsed-hotel-label').textContent = `${hotel.name || ''} (${hotel.city_label || ''})`;
+                document.getElementById('display-booking-ref').textContent = b.booking_ref;
+                setStatusBadge(b.status);
+
+                const imgEl = document.getElementById('summary-hotel-img');
+                if (hotel.image) { imgEl.src = hotel.image; imgEl.classList.remove('hidden'); }
+                const ratingEl = document.getElementById('summary-hotel-rating');
+                if (hotel.rating) { ratingEl.textContent = `★ ${hotel.rating}`; ratingEl.classList.remove('hidden'); }
+                document.getElementById('summary-nights-pill').textContent = `${nights} ${nights === 1 ? 'Night' : 'Nights'}`;
+                document.getElementById('summary-room-badge').textContent = room.name || '';
+                document.getElementById('summary-city-tag').textContent = hotel.city_label || '';
+                document.getElementById('summary-hotel-name').textContent = hotel.name || '';
+                document.getElementById('summary-hotel-address').textContent = hotel.address || '';
+                document.getElementById('summary-checkin-date').textContent = fmtDate(b.checkin);
+                document.getElementById('summary-checkout-date').textContent = fmtDate(b.checkout);
+                document.getElementById('summary-arrival-window-badge').textContent = b.arrival_window || '';
+                document.getElementById('summary-guest-name').textContent = b.guest_name || '';
+                document.getElementById('summary-cotraveler-display').textContent = b.co_traveler ? ` (+ ${b.co_traveler})` : '';
+                if (hotel.hotel_id) document.getElementById('summary-hotel-link').href = `hotel.html?id=${encodeURIComponent(hotel.hotel_id)}`;
+                if (hotel.city_slug) document.getElementById('summary-city-link').href = `city.html?city=${encodeURIComponent(hotel.city_slug)}`;
+
+                document.getElementById('checklist-guest-name').textContent = b.guest_name || '';
+                document.getElementById('checklist-ref').textContent = b.booking_ref;
+                document.getElementById('modal-ref-display').textContent = b.booking_ref;
+
+                // Receipt — stored amounts from the booking, displayed as charged.
+                document.getElementById('receipt-company-display').textContent = b.company_name || b.guest_name || '';
+                document.getElementById('receipt-project-display').textContent = b.project_code || 'Standard Guest Folio';
+                const nightly = Number(price.nightly_rate);
+                document.getElementById('receipt-room-line-label').textContent = isFinite(nightly)
+                    ? `Room Rate (${money(nightly)} × ${nights} ${nights === 1 ? 'night' : 'nights'})`
+                    : 'Room Rate';
+                document.getElementById('receipt-room-subtotal').textContent = money(price.room_subtotal);
+
+                const discount = Number(price.discount || 0);
+                const perksRow = document.getElementById('receipt-perks-discount-row');
+                perksRow.classList.toggle('hidden', !(discount > 0));
+                perksRow.classList.toggle('flex', discount > 0);
+                if (discount > 0) document.getElementById('receipt-perks-discount-amount').textContent = `-${money(discount)}`;
+
+                const taxRows = document.getElementById('receipt-tax-rows');
+                taxRows.innerHTML = '';
+                (Array.isArray(price.taxes) ? price.taxes : []).forEach(t => {
+                    const row = document.createElement('div');
+                    row.className = 'flex justify-between items-center';
+                    row.innerHTML = `<span class="text-gray-600 font-semibold">${t.name}</span><span class="font-bold text-brand-text">${money(t.amount)}</span>`;
+                    taxRows.appendChild(row);
+                });
+
+                const ecoFee = Number(price.eco_fee || 0);
+                const ecoRow = document.getElementById('receipt-eco-row');
+                ecoRow.classList.toggle('hidden', !(ecoFee > 0));
+                ecoRow.classList.toggle('flex', ecoFee > 0);
+                if (ecoFee > 0) {
+                    document.getElementById('receipt-eco-label').textContent = price.eco_fee_label || 'Eco Fee';
+                    document.getElementById('receipt-eco-amount').textContent = money(ecoFee);
+                }
+
+                document.getElementById('receipt-grand-total').textContent = money(price.total);
+                document.getElementById('receipt-payment-label').textContent = price.payment_method_label || '';
+
+                renderCancellation();
+            }
+
+            function cancellationText() {
+                const c = activeBooking.cancellation || {};
+                const parts = [];
+                if (c.free_before) parts.push(`Free cancellation before ${fmtDateTime(c.free_before)}.`);
+                if (c.note) parts.push(c.note);
+                if (Array.isArray(c.penalties)) {
+                    c.penalties.forEach(p => { if (p) parts.push(p); });
+                }
+                return parts.join(' ');
+            }
+
+            function renderCancellation() {
+                const cancelled = ['cancelled', 'canceled'].includes((activeBooking.status || '').toLowerCase());
+                const termsEl = document.getElementById('cancellation-terms-text');
+                const cancelBtn = document.getElementById('cancel-stay-btn');
+                if (cancelled) {
+                    termsEl.textContent = 'This booking is cancelled.';
+                    cancelBtn.classList.add('hidden');
+                } else {
+                    termsEl.textContent = cancellationText() || 'Cancellation terms were provided in your booking confirmation email.';
+                    cancelBtn.classList.remove('hidden');
+                }
+                document.getElementById('cancel-terms-text').textContent = cancellationText();
+            }
+
+            // --- 4. ITINERARY EXPORTS (from the loaded booking only) ---
+            window.downloadICSFile = function() {
+                if (!activeBooking) return;
+                const startClean = (activeBooking.checkin || '').replace(/-/g, '');
+                const endClean = (activeBooking.checkout || '').replace(/-/g, '');
+                const icsLines = [
+                    'BEGIN:VCALENDAR',
+                    'VERSION:2.0',
+                    'PRODID:-//Hotbeds.ca//Canadian Hotel Reservation//EN',
+                    'BEGIN:VEVENT',
+                    `UID:${activeBooking.booking_ref}@hotbeds.ca`,
+                    `DTSTART;VALUE=DATE:${startClean}`,
+                    `DTEND;VALUE=DATE:${endClean}`,
+                    `SUMMARY:Hotel Stay: ${(activeBooking.hotel || {}).name || ''} (${activeBooking.booking_ref})`,
+                    `LOCATION:${(activeBooking.hotel || {}).address || ''}`,
+                    `DESCRIPTION:Hotbeds.ca Booking ${activeBooking.booking_ref} | Guest: ${activeBooking.guest_name || ''}`,
+                    'END:VEVENT',
+                    'END:VCALENDAR'
+                ].join('\r\n');
+                const blob = new Blob([icsLines], { type: 'text/calendar;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `Hotbeds-${activeBooking.booking_ref}.ics`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+            };
+
+            window.copyShareableItinerary = function() {
+                if (!activeBooking) return;
+                const shareUrl = `${window.location.origin}${window.location.pathname}?ref=${encodeURIComponent(activeBooking.booking_ref)}`;
+                if (navigator.clipboard) {
+                    navigator.clipboard.writeText(shareUrl).catch(() => {});
+                }
+                const btn = document.getElementById('copy-itinerary-btn');
+                btn.textContent = '✓ Link Copied!';
+                setTimeout(() => { btn.textContent = '🔗 Share Link'; }, 2000);
+            };
+
+            // --- 5. CANCELLATION (server-side, via the booking API) ---
+            window.openCancelModal = function() {
+                if (!activeBooking) return;
+                document.getElementById('cancel-error').classList.add('hidden');
+                const modal = document.getElementById('cancel-modal');
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            };
+
+            window.closeCancelModal = function() {
+                const modal = document.getElementById('cancel-modal');
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            };
+
+            window.processCancellationRequest = async function() {
+                if (!activeBooking) return;
+                const btn = document.getElementById('confirm-cancel-btn');
+                const errEl = document.getElementById('cancel-error');
+                btn.disabled = true;
+                btn.textContent = 'Cancelling…';
+                errEl.classList.add('hidden');
+                try {
+                    const res = await fetch('/api/booking/cancel', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ booking_ref: activeBooking.booking_ref, email: lookupEmail }) });
+                    const result = await res.json().catch(() => null);
+                    if (!res.ok || !result || result.error) throw new Error('cancel failed');
+                    activeBooking.status = result.status || 'cancelled';
+                    renderBooking();
+                    window.closeCancelModal();
+                } catch (e) {
+                    errEl.textContent = 'We could not cancel this booking right now. Please try again or contact support.';
+                    errEl.classList.remove('hidden');
+                } finally {
+                    btn.disabled = false;
+                    btn.textContent = 'Confirm Cancellation';
+                }
+            };
+
+        });
+    </script>
+</body>
+</html>

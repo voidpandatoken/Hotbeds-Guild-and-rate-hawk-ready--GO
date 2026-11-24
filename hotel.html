@@ -1,0 +1,1213 @@
+<!DOCTYPE html>
+<!--
+  RATEHAWK-READY VERSION — built 2026-11-13 from the mockup (edited/hotel.html, untouched).
+  Backend contract this page expects (no backend exists yet):
+    GET  /api/hotel?id&checkin&checkout&adults&children&child_age[]&residency
+         -> { data: { id, name, address, city, citySlug, region, stars, score, reviews,
+              badge, demand, description, images[], amenities[], landmarks[],
+              location_summary, checkin_time, checkout_time, front_desk, id_requirement,
+              taxes_not_included:[{name,amount}], tax_note, hasEcoFee, ecoFeePerNight,
+              rooms: [ { book_hash, name, category, beds, sleeps, sqft, price, img, left,
+                         free_cancellation_before, cancellation_note, non_refundable,
+                         taxes_not_included:[{name,amount}], tax_note } ] } }
+    POST /api/prebook {book_hash} -> { prebook_hash, price, currency } | error
+  Until the backend exists, the page shows the honest unavailable state. Nothing
+  on this page invents inventory, prices, ratings, taxes, policies, or reviews.
+-->
+<html lang="en" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hotbeds.ca — Property Details & Room Selection</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            red: '#e63946',
+                            redDark: '#c92a37',
+                            light: '#f8fafc',
+                            white: '#ffffff',
+                            text: '#0f172a',
+                            muted: '#64748b'
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'Segoe UI', 'Roboto', 'sans-serif'],
+                    },
+                    boxShadow: {
+                        'soft': '0 4px 20px rgba(0, 0, 0, 0.05)',
+                        'soft-lg': '0 10px 30px rgba(0, 0, 0, 0.09)',
+                        'soft-xl': '0 20px 40px rgba(0, 0, 0, 0.14)',
+                    }
+                }
+            }
+        }
+
+        // Global Mobile Menu Controller (Guaranteed instant response on mobile tap)
+        window.toggleMobileMenu = function(forceClose = false) {
+            const menu = document.getElementById('mobile-menu');
+            const openIcon = document.getElementById('menu-icon-open');
+            const closeIcon = document.getElementById('menu-icon-close');
+            const btn = document.getElementById('mobile-menu-btn');
+            if (!menu) return;
+
+            const isHidden = menu.classList.contains('hidden');
+            if (forceClose || !isHidden) {
+                menu.classList.add('hidden');
+                if (openIcon) openIcon.classList.remove('hidden');
+                if (closeIcon) closeIcon.classList.add('hidden');
+                if (btn) btn.setAttribute('aria-expanded', 'false');
+            } else {
+                menu.classList.remove('hidden');
+                if (openIcon) openIcon.classList.add('hidden');
+                if (closeIcon) closeIcon.classList.remove('hidden');
+                if (btn) btn.setAttribute('aria-expanded', 'true');
+            }
+        };
+    </script>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    
+    <style>
+        body { 
+            font-family: 'Inter', sans-serif; 
+            background-color: #f8fafc;
+            overflow-x: hidden;
+        }
+        
+        .hide-scrollbar::-webkit-scrollbar { display: none; }
+        .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        @keyframes pulse-dot {
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(230, 57, 70, 0.7); }
+            70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(230, 57, 70, 0); }
+            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(230, 57, 70, 0); }
+        }
+        .urgency-dot {
+            animation: pulse-dot 2s infinite;
+        }
+    </style>
+</head>
+<body class="text-brand-text flex flex-col min-h-screen pb-20 lg:pb-0">
+
+    <!-- ================================================================= -->
+    <!-- STICKY UNIFIED HEADER (ZERO MOBILE BLEEDING OR OVERLAP)           -->
+    <!-- ================================================================= -->
+    <header class="sticky top-0 w-full z-50 flex flex-col bg-white border-b border-gray-200 shadow-sm">
+        
+        <!-- 1. Top Utility Bar & Nationwide Region Selector -->
+        <div class="bg-slate-900 text-white py-1.5 px-3 sm:px-6">
+            <div class="max-w-7xl mx-auto flex justify-between items-center gap-2 text-[10px] sm:text-[11px]">
+                <a href="club.html" class="flex items-center gap-1.5 font-medium text-gray-200 hover:text-white transition min-w-0">
+                    <span class="w-2 h-2 rounded-full bg-brand-red animate-pulse shrink-0"></span>
+                    <span id="top-bar-club-text" class="truncate">
+                        <strong>HOT BEDS CLUB:</strong> Automatic Points on First Stay + Local Perks Included &rarr;
+                    </span>
+                </a>
+
+                <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+                    <div class="flex items-center gap-1 bg-white/10 px-2 py-0.5 rounded-full border border-white/15">
+                        <span class="text-brand-red text-[10px]">📍</span>
+                        <label for="region-select" class="sr-only">Select Region</label>
+                        <select id="region-select" class="bg-transparent text-white font-bold text-[10px] sm:text-[11px] focus:outline-none cursor-pointer pr-1">
+                            <option value="ALL" class="text-slate-900 font-bold">All Canada</option>
+                            <option value="ON" class="text-slate-900 font-bold" selected>Ontario (ON)</option>
+                            <option value="BC" class="text-slate-900 font-bold">British Columbia (BC)</option>
+                            <option value="AB" class="text-slate-900 font-bold">Alberta (AB)</option>
+                            <option value="QC" class="text-slate-900 font-bold">Quebec (QC)</option>
+                            <option value="PR" class="text-slate-900 font-bold">Prairies (MB/SK)</option>
+                            <option value="AT" class="text-slate-900 font-bold">Atlantic (NS/NB/NL)</option>
+                        </select>
+                    </div>
+                    <span class="font-bold text-gray-300 hidden md:inline">CAD $</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. Main Navigation Bar -->
+        <div class="max-w-7xl mx-auto w-full px-3 sm:px-6 lg:px-8 relative bg-white">
+            <div class="flex justify-between items-center h-16 sm:h-20 gap-2">
+                
+                <!-- Brand Logo -->
+                <div class="flex-shrink-0 flex items-center">
+                    <a href="index.html" class="flex items-center">
+                        <img src="LOGO.png" alt="Hotbeds.ca" class="h-9 sm:h-12 md:h-14 w-auto object-contain" onerror="this.onerror=null; this.outerHTML='<span class=\'font-black text-2xl sm:text-3xl tracking-tighter text-brand-text uppercase\'>Hot<span class=\'text-brand-red\'>beds</span><span class=\'text-xs font-bold text-gray-400\'>.ca</span></span>'">
+                    </a>
+                </div>
+                
+                <!-- Desktop Navigation Links -->
+                <nav class="hidden lg:flex items-center space-x-7">
+                    <a href="cities.html" class="text-brand-text hover:text-brand-red font-bold transition-colors uppercase text-[11px] tracking-widest">Cities</a>
+                    <a href="results.html" class="text-brand-text hover:text-brand-red font-bold transition-colors uppercase text-[11px] tracking-widest">Search Stays</a>
+                    <a href="corporate.html" class="text-brand-text hover:text-brand-red font-bold transition-colors uppercase text-[11px] tracking-widest">Corporate Desk</a>
+                    <a href="partners.html" class="text-brand-text hover:text-brand-red font-bold transition-colors uppercase text-[11px] tracking-widest">Partner Network</a>
+                    <a href="manage-booking.html" class="text-brand-text hover:text-brand-red font-bold transition-colors uppercase text-[11px] tracking-widest">My Booking</a>
+                </nav>
+                
+                <!-- Right CTA: Protected Hot Beds Club Live Countdown Pill + Mobile Menu Button -->
+                <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+                    <div class="hidden sm:flex items-center">
+                        <a href="manage-booking.html" id="user-avatar-badge" class="w-9 h-9 rounded-full bg-gray-100 hover:bg-gray-200 border border-gray-200 flex items-center justify-center text-brand-text font-black text-xs shadow-sm transition" title="View My Booking & Points">
+                            G.
+                        </a>
+                    </div>
+                    
+                    <a href="club.html" id="header-club-btn" class="group flex items-center gap-2 bg-brand-text hover:bg-black text-white p-1 pr-3 sm:pr-4 rounded-full shadow-sm border border-gray-800 transition-all">
+                        <div class="w-7 h-7 sm:w-8 sm:h-8 bg-brand-red rounded-full flex items-center justify-center shadow-inner group-hover:scale-105 transition-transform shrink-0">
+                            <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"></path></svg>
+                        </div>
+                        <div class="flex flex-col justify-center text-left">
+                            <span id="header-club-title" class="text-[9px] sm:text-[10px] font-extrabold uppercase tracking-wider text-white leading-none">Hot Beds Club</span>
+                            <span class="text-[8px] sm:text-[9px] font-bold text-gray-300 uppercase tracking-wider mt-0.5">
+                                JOIN FREE
+                            </span>
+                        </div>
+                    </a>
+
+                    <!-- High-Target Mobile Hamburger Toggle Button -->
+                    <button type="button" id="mobile-menu-btn" onclick="window.toggleMobileMenu()" aria-label="Toggle Navigation Menu" aria-expanded="false" class="lg:hidden w-10 h-10 rounded-xl bg-gray-100 hover:bg-gray-200 border border-gray-200 flex items-center justify-center text-brand-text hover:text-brand-red focus:outline-none transition shrink-0">
+                        <svg id="menu-icon-open" class="w-6 h-6 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M4 6h16M4 12h16M4 18h16"></path></svg>
+                        <svg id="menu-icon-close" class="w-6 h-6 pointer-events-none hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Mobile Dropdown Navigation Drawer -->
+            <div id="mobile-menu" class="hidden lg:hidden absolute top-full left-0 right-0 w-full bg-white border-b-2 border-gray-200 shadow-2xl z-50 flex flex-col divide-y divide-gray-100">
+                <a href="index.html" onclick="window.toggleMobileMenu(true)" class="px-5 py-3.5 text-brand-text font-extrabold hover:bg-gray-50 uppercase tracking-widest text-xs flex justify-between items-center">
+                    <span>Home &amp; Flash Deals</span>
+                    <span class="text-gray-400">&rarr;</span>
+                </a>
+                <a href="cities.html" onclick="window.toggleMobileMenu(true)" class="px-5 py-3.5 text-brand-text font-extrabold hover:bg-gray-50 uppercase tracking-widest text-xs flex justify-between items-center">
+                    <span>Canadian Cities Directory</span>
+                    <span class="text-gray-400">&rarr;</span>
+                </a>
+                <a href="results.html" onclick="window.toggleMobileMenu(true)" class="px-5 py-3.5 text-brand-text font-extrabold hover:bg-gray-50 uppercase tracking-widest text-xs flex justify-between items-center">
+                    <span>Search All Stays</span>
+                    <span class="text-gray-400">&rarr;</span>
+                </a>
+                <a href="corporate.html" onclick="window.toggleMobileMenu(true)" class="px-5 py-3.5 text-brand-text font-extrabold hover:bg-gray-50 uppercase tracking-widest text-xs flex justify-between items-center">
+                    <span>Corporate &amp; Group Blocks (5+ Rooms)</span>
+                    <span class="text-gray-400">&rarr;</span>
+                </a>
+                <a href="partners.html" onclick="window.toggleMobileMenu(true)" class="px-5 py-3.5 text-brand-text font-extrabold hover:bg-gray-50 uppercase tracking-widest text-xs flex justify-between items-center">
+                    <span>Zero-Fee Partner Network</span>
+                    <span class="text-emerald-600 font-black text-[10px]">$0 Listing</span>
+                </a>
+                <a href="manage-booking.html" onclick="window.toggleMobileMenu(true)" class="px-5 py-3.5 text-brand-text font-extrabold hover:bg-gray-50 uppercase tracking-widest text-xs flex justify-between items-center">
+                    <span>Manage My Booking &amp; Points</span>
+                    <span class="text-gray-400">&rarr;</span>
+                </a>
+                <a href="club.html" onclick="window.toggleMobileMenu(true)" class="px-5 py-4 bg-slate-900 text-white font-black uppercase tracking-widest text-xs flex justify-between items-center">
+                    <span>★ Hot Beds Club</span>
+                    <span class="text-brand-red">&rarr;</span>
+                </a>
+            </div>
+        </div>
+
+        <!-- 3. Quick-Select Nationwide City Pills Bar -->
+        <div class="bg-gray-50 border-t border-gray-100 py-2">
+            <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+                <div class="flex gap-2 overflow-x-auto hide-scrollbar items-center">
+                    <span class="text-[10px] font-extrabold text-gray-400 uppercase tracking-widest mr-1 hidden sm:inline whitespace-nowrap">
+                        Explore City Guides:
+                    </span>
+                    <div id="city-pills-container" class="flex gap-1.5 sm:gap-2 items-center"></div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- ================================================================= -->
+    <!-- MAIN PROPERTY CONTENT CONTAINER                                   -->
+    <!-- ================================================================= -->
+    <div id="hotel-load-error" class="hidden max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+        <div class="bg-white p-10 rounded-2xl border border-gray-200 text-center shadow-soft">
+            <h2 class="text-lg font-black text-brand-text mb-1">This Hotel's Live Rates Are Unavailable</h2>
+            <p class="text-xs text-gray-500 mb-4">We could not reach live rates for this property. No rooms are shown because none were verified.</p>
+            <div class="flex justify-center gap-3">
+                <button type="button" onclick="location.reload()" class="bg-brand-red text-white font-extrabold text-xs uppercase tracking-widest px-5 py-3 rounded-xl">Try Again</button>
+                <a href="results.html" class="bg-gray-100 text-brand-text font-extrabold text-xs uppercase tracking-widest px-5 py-3 rounded-xl">Back to Search</a>
+            </div>
+        </div>
+    </div>
+    <main id="hotel-content" class="flex-grow w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        
+        <!-- COMPONENT 04: Structured Breadcrumb Trail (Wired to cities.html & city.html) -->
+        <div class="flex flex-wrap justify-between items-center gap-4 mb-5 pb-3 border-b border-gray-200/70">
+            <nav class="flex items-center gap-2 text-xs font-semibold text-gray-500 overflow-x-auto hide-scrollbar whitespace-nowrap">
+                <a href="index.html" class="hover:text-brand-red transition">Home</a>
+                <span>/</span>
+                <a href="cities.html" class="hover:text-brand-red transition">Canadian Cities</a>
+                <span>/</span>
+                <a id="breadcrumb-city-guide" href="cities.html" class="hover:text-brand-red transition">City Guide</a>
+                <span>/</span>
+                <span id="breadcrumb-hotel" class="text-brand-text font-bold truncate max-w-[200px] sm:max-w-xs">Loading Property...</span>
+            </nav>
+
+            <div class="flex items-center gap-2.5">
+                <a id="top-city-guide-btn" href="cities.html" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-50 border border-red-200 text-xs font-extrabold text-brand-red hover:bg-red-100 transition">
+                    <span>📍 City Guide</span>
+                </a>
+                <button type="button" id="share-property-btn" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-gray-200 text-xs font-bold text-brand-text hover:border-brand-red transition shadow-sm">
+                    <svg class="w-3.5 h-3.5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"></path></svg>
+                    <span id="share-btn-label">Share</span>
+                </button>
+                <button type="button" id="save-property-btn" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-gray-200 text-xs font-bold text-brand-text hover:border-brand-red transition shadow-sm">
+                    <span id="save-heart-icon">♡</span>
+                    <span id="save-btn-label">Save</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- COMPONENT 05: Property Title, Star Tier, Score & Demand Pill -->
+        <div class="flex flex-col lg:flex-row justify-between items-start lg:items-end mb-6 gap-4">
+            <div>
+                <div class="flex flex-wrap items-center gap-2 mb-2">
+                    <span id="hotel-stars" class="text-yellow-400 text-sm tracking-widest"></span>
+                    <span id="hotel-badge-pill" class="hidden text-[10px] font-extrabold text-white uppercase tracking-widest bg-slate-900 px-2.5 py-0.5 rounded"></span>
+                    <span id="hotel-demand-pill" class="hidden inline-flex items-center gap-1.5 text-[10px] font-extrabold text-brand-red bg-red-50 border border-red-100 px-2.5 py-0.5 rounded-full uppercase tracking-wider">
+                        <span class="w-1.5 h-1.5 rounded-full bg-brand-red urgency-dot"></span>
+                        <span id="hotel-demand-text"></span>
+                    </span>
+                </div>
+                <h1 id="hotel-name" class="text-2xl sm:text-4xl font-black text-brand-text tracking-tight mb-1.5">Loading hotel…</h1>
+                <p class="text-xs sm:text-sm font-semibold text-gray-500 flex flex-wrap items-center gap-1.5">
+                    <svg class="w-4 h-4 text-brand-red shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clip-rule="evenodd"></path></svg>
+                    <span id="hotel-address"></span>
+                    <span class="text-gray-300">•</span>
+                    <a href="#location-section" class="text-brand-red font-bold hover:underline">View Neighborhood &amp; Landmarks</a>
+                </p>
+            </div>
+
+            <!-- Right Rating & Quick Reserve Anchor -->
+            <div class="flex items-center gap-4 self-stretch lg:self-auto justify-between lg:justify-end bg-white lg:bg-transparent p-3.5 lg:p-0 rounded-xl border border-gray-200 lg:border-0">
+                <div class="flex items-center gap-2.5">
+                    <div class="text-right">
+                        <div id="hotel-rating-word" class="text-xs font-extrabold text-brand-text uppercase tracking-wider"></div>
+                        <div id="hotel-reviews" class="text-[11px] text-gray-500 font-medium"></div>
+                    </div>
+                    <div id="hotel-score" class="hidden bg-brand-text text-white text-lg font-black px-3 py-2 rounded-xl shadow-sm"></div>
+                </div>
+                <a href="#room-selection" class="bg-brand-red hover:bg-brand-redDark text-white font-extrabold text-xs uppercase tracking-widest px-5 py-3.5 rounded-xl shadow-md transition whitespace-nowrap">
+                    Select Room &darr;
+                </a>
+            </div>
+        </div>
+
+        <!-- COMPONENT 06: 5-Photo Bento Gallery Grid with Lightbox Trigger -->
+        <div id="gallery-grid" class="grid grid-cols-1 md:grid-cols-4 gap-2.5 h-[280px] sm:h-[420px] rounded-2xl overflow-hidden mb-6 shadow-soft relative group">
+            <!-- Primary Feature Image (2 Cols, Full Height) -->
+            <div onclick="openGalleryModal(0)" class="md:col-span-2 relative h-full bg-gray-200 cursor-pointer overflow-hidden">
+                <img id="img-main" src="" alt="Property Exterior" class="w-full h-full object-cover hover:scale-105 transition-transform duration-500">
+                <span class="absolute bottom-3 left-3 bg-black/70 backdrop-blur-sm text-white text-[10px] font-bold uppercase tracking-widest px-3 py-1 rounded-lg">
+                    Featured Property View
+                </span>
+            </div>
+            <!-- Column 3 (2 Stacked Images) -->
+            <div class="hidden md:flex flex-col gap-2.5 h-full">
+                <div onclick="openGalleryModal(1)" class="h-1/2 relative bg-gray-200 cursor-pointer overflow-hidden">
+                    <img id="img-sub-1" src="" alt="Guest Suite" class="w-full h-full object-cover hover:scale-105 transition-transform duration-500">
+                </div>
+                <div onclick="openGalleryModal(2)" class="h-1/2 relative bg-gray-200 cursor-pointer overflow-hidden">
+                    <img id="img-sub-2" src="" alt="Property Lounge" class="w-full h-full object-cover hover:scale-105 transition-transform duration-500">
+                </div>
+            </div>
+            <!-- Column 4 (2 Stacked Images + Fullscreen Lightbox Trigger) -->
+            <div class="hidden md:flex flex-col gap-2.5 h-full">
+                <div onclick="openGalleryModal(3)" class="h-1/2 relative bg-gray-200 cursor-pointer overflow-hidden">
+                    <img id="img-sub-3" src="" alt="Pool & Wellness" class="w-full h-full object-cover hover:scale-105 transition-transform duration-500">
+                </div>
+                <div onclick="openGalleryModal(0)" class="h-1/2 relative bg-gray-900 cursor-pointer overflow-hidden">
+                    <img id="img-sub-4" src="" alt="Dining & Lobby" class="w-full h-full object-cover opacity-60 hover:scale-105 transition-transform duration-500">
+                    <div class="absolute inset-0 bg-black/45 hover:bg-black/60 flex flex-col items-center justify-center transition-colors text-white">
+                        <svg class="w-6 h-6 mb-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                        <span class="font-extrabold text-xs uppercase tracking-widest">View Full Gallery</span>
+                    </div>
+                </div>
+            </div>
+            <!-- Mobile Photo Lightbox Button -->
+            <button type="button" onclick="openGalleryModal(0)" class="md:hidden absolute bottom-3 right-3 bg-white/95 text-brand-text font-extrabold text-[11px] uppercase tracking-wider px-3.5 py-2 rounded-xl shadow-lg">
+                📷 All Photos
+            </button>
+        </div>
+
+        <!-- COMPONENT 07: In-Page Section Jump Bar -->
+        <div class="bg-white border border-gray-200 rounded-xl px-4 py-3 mb-8 shadow-sm flex items-center justify-between gap-4 overflow-x-auto hide-scrollbar">
+            <div class="flex items-center gap-6 text-xs font-extrabold uppercase tracking-wider whitespace-nowrap">
+                <a href="#overview-section" class="text-brand-red border-b-2 border-brand-red pb-0.5">Overview</a>
+                <a href="#room-selection" class="text-gray-600 hover:text-brand-red transition">Available Rooms</a>
+                <a href="#amenities-section" class="text-gray-600 hover:text-brand-red transition">Amenities</a>
+                <a href="#location-section" class="text-gray-600 hover:text-brand-red transition">Location</a>
+                <a href="#policies-section" class="text-gray-600 hover:text-brand-red transition">House Rules</a>
+            </div>
+            <div class="hidden sm:flex items-center gap-2 shrink-0">
+                <span class="text-[10px] font-bold text-gray-400 uppercase">Starting at</span>
+                <span id="jumpbar-start-price" class="text-sm font-black text-brand-text">—</span>
+            </div>
+        </div>
+
+        <!-- ============================================================= -->
+        <!-- TWO-COLUMN OVERVIEW & STICKY STAY RECALCULATOR                -->
+        <!-- ============================================================= -->
+        <div class="flex flex-col lg:flex-row gap-8 mb-12">
+            
+            <!-- Left Column (2/3): Highlights, Overview & Amenity Matrix -->
+            <div class="w-full lg:w-2/3 space-y-8">
+                
+                <!-- COMPONENT 08: 4-Pillar Property Highlights Strip -->
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div id="highlight-checkin" class="hidden bg-white p-4 rounded-xl border border-gray-200/80 shadow-soft">
+                        <span class="text-[10px] font-extrabold uppercase tracking-widest text-gray-400 block mb-0.5">Check-In / Out</span>
+                        <span id="highlight-checkin-value" class="text-xs font-black text-brand-text"></span>
+                    </div>
+                    <div id="highlight-frontdesk" class="hidden bg-white p-4 rounded-xl border border-gray-200/80 shadow-soft">
+                        <span class="text-[10px] font-extrabold uppercase tracking-widest text-gray-400 block mb-0.5">Front Desk</span>
+                        <span id="highlight-frontdesk-value" class="text-xs font-black text-brand-text"></span>
+                    </div>
+                    <div class="bg-white p-4 rounded-xl border border-gray-200/80 shadow-soft">
+                        <span class="text-[10px] font-extrabold uppercase tracking-widest text-gray-400 block mb-0.5">First Stay Bonus</span>
+                        <span class="text-xs font-black text-green-600">✓ Club Enrollment</span>
+                    </div>
+                    <div class="bg-white p-4 rounded-xl border border-gray-200/80 shadow-soft">
+                        <span class="text-[10px] font-extrabold uppercase tracking-widest text-gray-400 block mb-0.5">Included Benefit</span>
+                        <span class="text-xs font-black text-brand-red">Local Perks Included</span>
+                    </div>
+                </div>
+
+                <!-- Property Narrative + Automatic Points & Local Perks Callout -->
+                <section id="overview-section" class="bg-white p-6 sm:p-8 rounded-2xl border border-gray-200/80 shadow-soft">
+                    <h2 class="text-lg font-extrabold text-brand-text mb-3 uppercase tracking-tight">Property Overview</h2>
+                    <p id="hotel-description" class="text-sm text-gray-600 leading-relaxed mb-5"></p>
+                    
+                    <!-- Clear Two-Part Loyalty & Checkout Discount Banner -->
+                    <div class="bg-slate-900 text-white rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                        <div class="flex items-start sm:items-center gap-3.5">
+                            <div class="w-9 h-9 rounded-full bg-brand-red flex items-center justify-center shrink-0 font-black text-xs mt-0.5 sm:mt-0">★</div>
+                            <div>
+                                <div class="text-xs font-extrabold uppercase tracking-wider text-white">
+                                    Hot Beds Club Enrollment + Local Perks Included
+                                </div>
+                                <p class="text-[11px] text-gray-300 mt-1 leading-relaxed">
+                                    Your first reservation automatically enrolls you in the <strong>Hot Beds Club</strong>—and local perks are included with your booking, with access to discounted products and services in your local city.
+                                </p>
+                            </div>
+                        </div>
+                        <a href="#room-selection" class="text-[11px] font-extrabold uppercase tracking-widest text-brand-red bg-white px-4 py-2.5 rounded-lg shrink-0 hover:bg-gray-100 transition">
+                            View Rooms &darr;
+                        </a>
+                    </div>
+                </section>
+
+                <!-- COMPONENT 09: Categorized Visual Amenity Matrix -->
+                <section id="amenities-section" class="bg-white p-6 sm:p-8 rounded-2xl border border-gray-200/80 shadow-soft">
+                    <h2 class="text-lg font-extrabold text-brand-text mb-5 uppercase tracking-tight">Property Amenities &amp; Services</h2>
+                    <div id="amenities-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-3.5">
+                        <!-- Dynamically populated with visual cards -->
+                    </div>
+                </section>
+
+            </div>
+
+            <!-- COMPONENT 10: Right Column (1/3) — Interactive Stay Recalculator + Scarcity Timer -->
+            <div class="w-full lg:w-1/3">
+                <div class="bg-slate-900 text-white p-6 rounded-2xl shadow-soft-xl sticky top-[150px] border border-gray-800">
+                    
+                    <div class="flex justify-between items-center mb-4 pb-3 border-b border-gray-800">
+                        <div>
+                            <span class="text-[10px] font-bold uppercase tracking-widest text-gray-400 block">Stay Calculator</span>
+                            <h3 class="text-base font-extrabold uppercase tracking-wide">Your Stay Details</h3>
+                        </div>
+                        <span id="sidebar-nights-pill" class="bg-brand-red text-white text-[10px] font-black uppercase px-2.5 py-1 rounded-full">
+                            1 Night
+                        </span>
+                    </div>
+                    
+                    <div class="space-y-3 mb-5">
+                        <div>
+                            <label for="calc-checkin" class="block text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1">Check-in Date</label>
+                            <input type="date" id="calc-checkin" class="w-full bg-gray-800 border border-gray-700 rounded-xl p-3 text-xs font-bold text-white focus:border-brand-red outline-none">
+                        </div>
+                        <div>
+                            <label for="calc-checkout" class="block text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1">Check-out Date</label>
+                            <input type="date" id="calc-checkout" class="w-full bg-gray-800 border border-gray-700 rounded-xl p-3 text-xs font-bold text-white focus:border-brand-red outline-none">
+                        </div>
+                        <div>
+                            <label for="calc-guests" class="block text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1">Rooms &amp; Guests</label>
+                            <select id="calc-guests" class="w-full bg-gray-800 border border-gray-700 rounded-xl p-3 text-xs font-bold text-white focus:border-brand-red outline-none">
+                                <option value="1">1 Adult (1 Room)</option>
+                                <option value="2" selected>2 Adults (1 Room)</option>
+                                <option value="3">3 Adults (1 Room)</option>
+                                <option value="4">4+ Guests / Group</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="calc-residency" class="block text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1">Passport Country</label>
+                            <select id="calc-residency" class="w-full bg-gray-800 border border-gray-700 rounded-xl p-3 text-xs font-bold text-white focus:border-brand-red outline-none">
+                                <option value="CA" selected>Canada</option>
+                                <option value="US">United States</option>
+                                <option value="GB">United Kingdom</option>
+                                <option value="AU">Australia</option>
+                                <option value="OTHER">Other</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="calc-children" class="block text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1">Children (0–17)</label>
+                            <select id="calc-children" class="w-full bg-gray-800 border border-gray-700 rounded-xl p-3 text-xs font-bold text-white focus:border-brand-red outline-none">
+                                <option value="0" selected>0 children</option>
+                                <option value="1">1 child</option>
+                                <option value="2">2 children</option>
+                                <option value="3">3 children</option>
+                                <option value="4">4 children</option>
+                            </select>
+                        </div>
+                        <div id="calc-child-ages" class="hidden grid grid-cols-2 gap-3"></div>
+                        <p id="calc-error" class="hidden text-[11px] font-bold text-red-400"></p>
+                    </div>
+
+                    <!-- Dynamic Price & Province Tax Summary Preview -->
+                    <div class="bg-gray-800/90 border border-gray-700 rounded-xl p-3.5 mb-5 space-y-1.5 text-xs">
+                        <div class="flex justify-between text-gray-300">
+                            <span>Starting Nightly Rate:</span>
+                            <span id="sidebar-base-rate" class="font-bold text-white">—</span>
+                        </div>
+                        <div class="flex justify-between text-gray-300">
+                            <span>Room Subtotal (<span id="sidebar-nights-count">1</span> nt):</span>
+                            <span id="sidebar-total-rate" class="font-black text-white text-sm">—</span>
+                        </div>
+                        <div id="sidebar-tax-eco-note" class="hidden text-[10px] text-gray-400 pt-1"></div>
+                    </div>
+                    
+                    <button type="button" onclick="document.getElementById('room-selection').scrollIntoView({behavior: 'smooth'})" class="w-full bg-brand-red hover:bg-brand-redDark text-white font-extrabold py-3.5 rounded-xl uppercase tracking-widest text-xs transition-colors shadow-md">
+                        Select Room &amp; Lock Rate &darr;
+                    </button>
+
+                    <p class="text-[9px] text-gray-400 text-center uppercase tracking-wider mt-3">
+                        Full tax breakdown at checkout
+                    </p>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- ============================================================= -->
+        <!-- COMPONENT 11-14: INTERACTIVE ROOM SELECTION MATRIX            -->
+        <!-- ============================================================= -->
+        <section id="room-selection" class="pt-8 border-t border-gray-200 mb-14">
+            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-end mb-6 gap-4">
+                <div>
+                    <span class="text-[10px] font-extrabold uppercase tracking-widest text-brand-red block mb-1">Room Inventory</span>
+                    <h2 class="text-2xl font-black text-brand-text uppercase tracking-tight">Select Your Room</h2>
+                </div>
+
+                <!-- COMPONENT 11: Room Category Filter Pills -->
+                <div class="flex gap-2 overflow-x-auto hide-scrollbar w-full sm:w-auto pb-1">
+                    <button type="button" data-room-filter="all" class="room-filter-btn px-3.5 py-1.5 rounded-full text-xs font-bold bg-brand-text text-white transition whitespace-nowrap">All Rooms</button>
+                    <button type="button" data-room-filter="free_cancel" class="room-filter-btn px-3.5 py-1.5 rounded-full text-xs font-bold bg-white border border-gray-200 text-gray-600 hover:border-brand-red transition whitespace-nowrap">✓ Free Cancellation</button>
+                    <button type="button" data-room-filter="suite" class="room-filter-btn px-3.5 py-1.5 rounded-full text-xs font-bold bg-white border border-gray-200 text-gray-600 hover:border-brand-red transition whitespace-nowrap">Suites &amp; Executive</button>
+                </div>
+            </div>
+            
+            <div id="hotel-notice" class="hidden bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold px-4 py-3 rounded-xl mb-5"></div>
+
+            <div id="rooms-container" class="flex flex-col gap-5">
+                <!-- Populated dynamically by JS -->
+            </div>
+        </section>
+
+        <!-- ============================================================= -->
+        <!-- COMPONENT 16-18: GUEST REVIEWS, LOCATION & HOUSE RULES        -->
+        <!-- ============================================================= -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 mb-14 pt-8 border-t border-gray-200">
+            
+            <!-- COMPONENT 16: Guest Reviews (hidden — no review data from the booking API) -->
+            <section id="reviews-section" class="hidden lg:col-span-7 bg-white p-6 sm:p-8 rounded-2xl border border-gray-200/80 shadow-soft">
+                <!-- Guest reviews render here when the backend provides real review data. -->
+            </section>
+
+            <!-- COMPONENT 17 & 18: Location Landmarks & Property House Rules (5 Cols) -->
+            <div class="lg:col-span-5 space-y-6">
+                
+                <!-- COMPONENT 17: Location & Nearby Landmarks -->
+                <section id="location-section" class="bg-white p-6 rounded-2xl border border-gray-200/80 shadow-soft">
+                    <div class="flex justify-between items-center mb-1">
+                        <span class="text-[10px] font-extrabold uppercase tracking-widest text-brand-red">Neighborhood &amp; Transit</span>
+                        <a id="location-city-guide-link" href="cities.html" class="text-[10px] font-extrabold text-brand-text hover:text-brand-red underline uppercase">Open City Guide &rarr;</a>
+                    </div>
+                    <h3 class="text-lg font-black text-brand-text uppercase tracking-tight mb-3">Location Highlights</h3>
+                    <p id="location-summary" class="hidden text-xs text-gray-500 mb-4"></p>
+                    <ul id="landmarks-list" class="space-y-2.5 text-xs font-semibold text-gray-700">
+                        <!-- Populated dynamically -->
+                    </ul>
+                </section>
+
+                <!-- COMPONENT 18: Property Policies & House Rules (populated from booking data only) -->
+                <section id="policies-section" class="bg-white p-6 rounded-2xl border border-gray-200/80 shadow-soft">
+                    <span class="text-[10px] font-extrabold uppercase tracking-widest text-gray-400 block mb-1">Reservation Disclosures</span>
+                    <h3 class="text-lg font-black text-brand-text uppercase tracking-tight mb-4">House Rules &amp; Tax Policy</h3>
+                    <div class="space-y-3 text-xs">
+                        <div id="policy-checkin-row" class="hidden flex justify-between py-2 border-b border-gray-100">
+                            <span class="font-bold text-gray-500">Check-In / Check-Out</span>
+                            <span id="policy-checkin-value" class="font-extrabold text-brand-text"></span>
+                        </div>
+                        <div id="policy-id-row" class="hidden flex justify-between py-2 border-b border-gray-100">
+                            <span class="font-bold text-gray-500">Identification Required</span>
+                            <span id="policy-id-value" class="font-semibold text-gray-700"></span>
+                        </div>
+                        <div id="policy-tax-row" class="hidden flex justify-between py-2 border-b border-gray-100">
+                            <span class="font-bold text-gray-500">Applicable Tax &amp; Eco Fee</span>
+                            <span id="policy-tax-eco-label" class="font-extrabold text-brand-text"></span>
+                        </div>
+                        <div class="pt-1 text-[11px] text-gray-400 leading-relaxed">
+                            All rates are displayed in Canadian Dollars (CAD). Full cancellation terms, applicable taxes, and total charges are disclosed prior to payment.
+                        </div>
+                    </div>
+                </section>
+
+            </div>
+        </div>
+
+        <!-- ============================================================= -->
+        <!-- COMPONENT 19: SIMILAR STAYS CROSS-SELL GRID (hidden — no similar-stays data) -->
+        <!-- ============================================================= -->
+        <section id="similar-section" class="hidden pt-8 border-t border-gray-200 mb-8">
+            <div class="flex justify-between items-end mb-6">
+                <div>
+                    <span class="text-[10px] font-extrabold uppercase tracking-widest text-brand-red block mb-1">Compare Coast-to-Coast</span>
+                    <h2 class="text-2xl font-black text-brand-text uppercase tracking-tight">Similar Properties</h2>
+                </div>
+                <a href="results.html" class="text-xs font-extrabold text-brand-red hover:underline uppercase tracking-widest">View All Stays &rarr;</a>
+            </div>
+            <div id="similar-hotels-grid" class="grid grid-cols-1 sm:grid-cols-3 gap-6">
+                <!-- Populated dynamically by JS -->
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ================================================================= -->
+    <!-- COMPONENT 21: MOBILE STICKY BOTTOM RESERVE BAR                    -->
+    <!-- ================================================================= -->
+    <div class="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-gray-200 px-4 py-3 shadow-[0_-8px_25px_rgba(0,0,0,0.08)] flex justify-between items-center">
+        <div>
+            <span class="text-[10px] font-bold text-gray-400 uppercase block">Rooms Starting At</span>
+            <div class="flex items-baseline gap-1">
+                <span id="mobile-bar-price" class="text-2xl font-black text-brand-text">—</span>
+                <span class="text-[10px] font-bold text-gray-500">CAD / night</span>
+            </div>
+        </div>
+        <a href="#room-selection" class="bg-brand-red hover:bg-brand-redDark text-white font-extrabold text-xs uppercase tracking-widest px-6 py-3.5 rounded-xl shadow-md">
+            Select Room &uarr;
+        </a>
+    </div>
+
+    <!-- ================================================================= -->
+    <!-- COMPONENT 06B: FULLSCREEN PHOTO GALLERY LIGHTBOX MODAL            -->
+    <!-- ================================================================= -->
+    <div id="gallery-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/90 backdrop-blur-md p-4">
+        <div class="relative max-w-4xl w-full">
+            <div class="flex justify-between items-center text-white mb-3">
+                <span id="lightbox-caption" class="text-xs font-bold uppercase tracking-widest">Property Gallery</span>
+                <button type="button" onclick="closeGalleryModal()" class="px-3 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold uppercase">&times; Close</button>
+            </div>
+            <div class="relative h-[320px] sm:h-[520px] bg-black rounded-2xl overflow-hidden border border-white/15">
+                <img id="lightbox-img" src="" alt="Gallery Preview" class="w-full h-full object-cover">
+                <button type="button" onclick="stepGallery(-1)" class="absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-black/70 text-white font-black hover:bg-brand-red transition">&larr;</button>
+                <button type="button" onclick="stepGallery(1)" class="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-black/70 text-white font-black hover:bg-brand-red transition">&rarr;</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================================================================= -->
+    <!-- COMPONENT 22: 4-COLUMN ALBERTA CPA & PIPEDA COMPLIANT FOOTER      -->
+    <!-- ================================================================= -->
+    <footer class="bg-white border-t border-gray-200 pt-12 pb-8 mt-auto">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-8 mb-10">
+                <div>
+                    <img src="LOGO.png" alt="Hotbeds" class="h-8 mb-3 object-contain" onerror="this.onerror=null; this.outerHTML='<span class=\'font-extrabold text-xl text-brand-text uppercase\'>Hot<span class=\'text-brand-red\'>beds</span>.ca</span>'">
+                    <p class="text-xs text-gray-500 leading-relaxed mb-3">
+                        Canadian hotel reservation platform delivering flash rates, Hot Beds Club rewards, and curated local partner perks across every major Canadian city.
+                    </p>
+                    <a href="manage-booking.html" class="text-xs font-extrabold text-brand-red hover:underline">Manage Existing Booking &rarr;</a>
+                </div>
+                <div>
+                    <h5 class="text-xs font-extrabold uppercase tracking-widest text-brand-text mb-3">Major Canadian Hubs</h5>
+                    <ul class="space-y-2 text-xs text-gray-500 font-medium">
+                        <li><a href="city.html?city=Hamilton" class="hover:text-brand-red">Hamilton &amp; Burlington, ON</a></li>
+                        <li><a href="city.html?city=Toronto" class="hover:text-brand-red">Downtown Toronto, ON</a></li>
+                        <li><a href="city.html?city=Vancouver" class="hover:text-brand-red">Vancouver &amp; Whistler, BC</a></li>
+                        <li><a href="city.html?city=Calgary" class="hover:text-brand-red">Calgary &amp; Banff, AB</a></li>
+                        <li><a href="city.html?city=Montreal" class="hover:text-brand-red">Montreal &amp; Quebec City, QC</a></li>
+                        <li><a href="cities.html" class="text-brand-text font-bold hover:text-brand-red">View All Canadian Cities &rarr;</a></li>
+                    </ul>
+                </div>
+                <div>
+                    <h5 class="text-xs font-extrabold uppercase tracking-widest text-brand-text mb-3">Programs &amp; B2B</h5>
+                    <ul class="space-y-2 text-xs text-gray-500 font-medium">
+                        <li><a href="club.html" class="text-brand-red font-bold hover:underline">Hot Beds Club</a></li>
+                        <li><a href="corporate.html" class="hover:text-brand-red">Corporate &amp; Group Desk (5+ Rooms)</a></li>
+                        <li><a href="partners.html" class="hover:text-brand-red">Zero-Fee Local Partner Network</a></li>
+                    </ul>
+                </div>
+                <div>
+                    <h5 class="text-xs font-extrabold uppercase tracking-widest text-brand-text mb-3">Legal &amp; Privacy</h5>
+                    <ul class="space-y-2 text-xs text-gray-500 font-medium">
+                        <li><a href="legal.html#privacy" class="hover:text-brand-red">Privacy &amp; Cookie Policy (PIPEDA)</a></li>
+                        <li><a href="legal.html#terms" class="hover:text-brand-red">Reservation Terms &amp; Conditions</a></li>
+                        <li><a href="legal.html#alberta-cpa" class="hover:text-brand-red">Alberta CPA Internet Sales Rules</a></li>
+                        <li><a href="legal.html#ontario-eco" class="hover:text-brand-red">Provincial Tax &amp; Eco Fee Disclosure</a></li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="border-t border-gray-100 pt-6 flex flex-col sm:flex-row justify-between items-center gap-4 text-[11px] text-gray-400 font-medium">
+                <p>&copy; 2026 Hotbeds Inc. All rights reserved.</p>
+                <p class="bg-gray-50 border border-gray-200 px-3 py-1 rounded text-gray-500 font-semibold text-center">
+                    Internet sales terms are disclosed before payment.
+                </p>
+            </div>
+        </div>
+    </footer>
+
+    <!-- ================================================================= -->
+    <!-- HOTELPAGE ENGINE: all property + rate data comes from the backend API -->
+    <!-- ================================================================= -->
+    <script>
+        let activeGalleryImages = [];
+        let activeGalleryIdx = 0;
+
+        window.openGalleryModal = function(idx = 0) {
+            if (!activeGalleryImages.length) return;
+            activeGalleryIdx = idx;
+            document.getElementById('lightbox-img').src = activeGalleryImages[activeGalleryIdx] || activeGalleryImages[0];
+            const modal = document.getElementById('gallery-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        };
+
+        window.closeGalleryModal = function() {
+            const modal = document.getElementById('gallery-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        };
+
+        window.stepGallery = function(dir) {
+            if (!activeGalleryImages.length) return;
+            activeGalleryIdx = (activeGalleryIdx + dir + activeGalleryImages.length) % activeGalleryImages.length;
+            document.getElementById('lightbox-img').src = activeGalleryImages[activeGalleryIdx];
+        };
+
+        document.addEventListener('DOMContentLoaded', async () => {
+
+            // --- 1. SESSION CHECK (HOT BEDS CLUB PILL) ---
+            if (localStorage.getItem('hotbeds_club_member') === 'true' || localStorage.getItem('guild_member_active') === 'true') {
+                const memberName = localStorage.getItem('hotbeds_club_name') || localStorage.getItem('guild_member_name') || 'Member';
+                document.getElementById('user-avatar-badge').textContent = memberName.charAt(0).toUpperCase() + '.';
+                document.getElementById('top-bar-club-text').innerHTML = `<strong>✓ HOT BEDS CLUB ACTIVE:</strong> Welcome back, ${memberName} &rarr;`;
+            }
+
+            // --- 2. RESOLVE URL PARAMETERS & DEFAULT DATES ---
+            const urlParams = new URLSearchParams(window.location.search);
+            const rawHotelId = (urlParams.get('id') || '').toLowerCase();
+            const calcCheckin = document.getElementById('calc-checkin');
+            const calcCheckout = document.getElementById('calc-checkout');
+            const calcGuests = document.getElementById('calc-guests');
+            const calcResidency = document.getElementById('calc-residency');
+            const calcChildren = document.getElementById('calc-children');
+            const calcChildAges = document.getElementById('calc-child-ages');
+            const regionSelect = document.getElementById('region-select');
+
+            const today = new Date();
+            const tomorrow = new Date();
+            tomorrow.setDate(today.getDate() + 1);
+            const fmt = (d) => d.toISOString().split('T')[0];
+
+            calcCheckin.min = fmt(today);
+            calcCheckout.min = fmt(tomorrow);
+            calcCheckin.value = urlParams.get('checkin') && urlParams.get('checkin') !== 'Not Selected' ? urlParams.get('checkin') : fmt(today);
+            calcCheckout.value = urlParams.get('checkout') && urlParams.get('checkout') !== 'Not Selected' ? urlParams.get('checkout') : fmt(tomorrow);
+            calcGuests.value = urlParams.get('guests') || '2';
+            calcResidency.value = urlParams.get('residency') || 'CA';
+            calcChildren.value = urlParams.get('children') || '0';
+
+            function renderCalcAgeSelects() {
+                const n = parseInt(calcChildren.value, 10) || 0;
+                calcChildAges.innerHTML = '';
+                if (!n) { calcChildAges.classList.add('hidden'); return; }
+                calcChildAges.classList.remove('hidden');
+                for (let i = 0; i < n; i++) {
+                    const wrap = document.createElement('div');
+                    const label = document.createElement('label');
+                    label.className = 'block text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1';
+                    label.textContent = 'Child ' + (i + 1) + ' age';
+                    const sel = document.createElement('select');
+                    sel.name = 'child_age[]';
+                    sel.className = 'w-full bg-gray-800 border border-gray-700 rounded-xl p-3 text-xs font-bold text-white focus:border-brand-red outline-none';
+                    for (let a = 0; a <= 17; a++) { const o = document.createElement('option'); o.value = a; o.textContent = a + (a === 1 ? ' year' : ' years'); sel.appendChild(o); }
+                    sel.value = '5';
+                    wrap.appendChild(label); wrap.appendChild(sel); calcChildAges.appendChild(wrap);
+                }
+            }
+            calcChildren.addEventListener('change', renderCalcAgeSelects);
+            renderCalcAgeSelects();
+            urlParams.getAll('child_age[]').forEach((age, i) => {
+                const sel = calcChildAges.querySelectorAll('select')[i];
+                if (sel) sel.value = age;
+            });
+
+            // --- 3. LOAD HOTELPAGE DATA (API ONLY — no local catalog, no fallback) ---
+            // Backend contract: GET /api/hotel (see header comment). A failed load shows
+            // the honest unavailable state — never an invented hotel.
+            let propertyData = null;
+
+            async function loadHotelpage() {
+                if (!rawHotelId) return null;
+                const params = new URLSearchParams({
+                    id: rawHotelId,
+                    checkin: calcCheckin.value,
+                    checkout: calcCheckout.value,
+                    adults: calcGuests.value,
+                    children: calcChildren.value,
+                    residency: calcResidency.value
+                });
+                document.querySelectorAll('#calc-child-ages select').forEach(s => params.append('child_age[]', s.value));
+                try {
+                    const res = await fetch(`/api/hotel?${params.toString()}`);
+                    if (!res.ok) return null;
+                    const j = await res.json();
+                    return j && j.data ? j.data : null;
+                } catch (e) {
+                    return null;
+                }
+            }
+
+            function hotelTaxNote() {
+                const parts = (propertyData.taxes_not_included || []).map(t => `${t.name} $${Number(t.amount).toFixed(2)}`);
+                if (propertyData.hasEcoFee && Number(propertyData.ecoFeePerNight) > 0) parts.push(`$${Number(propertyData.ecoFeePerNight).toFixed(2)}/nt Eco Fee`);
+                return parts.length ? 'Plus ' + parts.join(', ') + ' not included' : (propertyData.tax_note || '');
+            }
+
+            // --- 4. NATIONWIDE CITY PILLS & PROVINCE STATE ---
+            const regionalPills = {
+                ALL: [
+                    { name: 'Toronto, ON', slug: 'Toronto' },
+                    { name: 'Vancouver, BC', slug: 'Vancouver' },
+                    { name: 'Calgary, AB', slug: 'Calgary' },
+                    { name: 'Montreal, QC', slug: 'Montreal' },
+                    { name: 'Hamilton, ON', slug: 'Hamilton' },
+                    { name: 'Banff, AB', slug: 'Banff' },
+                    { name: 'Winnipeg, MB', slug: 'Winnipeg' },
+                    { name: 'Halifax, NS', slug: 'Halifax' }
+                ],
+                ON: [
+                    { name: 'Hamilton, ON', slug: 'Hamilton' },
+                    { name: 'Burlington, ON', slug: 'Burlington' },
+                    { name: 'Toronto, ON', slug: 'Toronto' },
+                    { name: 'Mississauga, ON', slug: 'Mississauga' },
+                    { name: 'Niagara Falls, ON', slug: 'Niagara-Falls' },
+                    { name: 'Ottawa, ON', slug: 'Ottawa' }
+                ],
+                BC: [
+                    { name: 'Vancouver, BC', slug: 'Vancouver' },
+                    { name: 'Whistler, BC', slug: 'Whistler' },
+                    { name: 'Victoria, BC', slug: 'Victoria' },
+                    { name: 'Kelowna, BC', slug: 'Kelowna' }
+                ],
+                AB: [
+                    { name: 'Calgary, AB', slug: 'Calgary' },
+                    { name: 'Banff, AB', slug: 'Banff' },
+                    { name: 'Edmonton, AB', slug: 'Edmonton' }
+                ],
+                QC: [
+                    { name: 'Montreal, QC', slug: 'Montreal' },
+                    { name: 'Quebec City, QC', slug: 'Quebec-City' }
+                ],
+                PR: [
+                    { name: 'Winnipeg, MB', slug: 'Winnipeg' },
+                    { name: 'Saskatoon, SK', slug: 'Saskatoon' }
+                ],
+                AT: [
+                    { name: 'Halifax, NS', slug: 'Halifax' }
+                ]
+            };
+
+            let activeRegion = localStorage.getItem('hotbeds_region') || 'ALL';
+            regionSelect.value = activeRegion;
+
+            function renderGeoPills(region) {
+                const container = document.getElementById('city-pills-container');
+                container.innerHTML = '';
+                const list = regionalPills[region] || regionalPills['ALL'];
+                list.forEach(item => {
+                    const a = document.createElement('a');
+                    a.href = `city.html?city=${encodeURIComponent(item.slug)}`;
+                    a.className = 'px-3 py-1 rounded-full bg-white border border-gray-200 text-xs font-semibold text-gray-700 hover:text-brand-red hover:border-brand-red hover:bg-red-50 transition-all whitespace-nowrap shadow-sm';
+                    a.textContent = item.name;
+                    container.appendChild(a);
+                });
+            }
+            renderGeoPills(activeRegion);
+
+            regionSelect.addEventListener('change', (e) => {
+                activeRegion = e.target.value;
+                localStorage.setItem('hotbeds_region', activeRegion);
+                renderGeoPills(activeRegion);
+            });
+
+            // --- 5. POPULATE HEADER, GALLERY, AMENITIES, LANDMARKS & POLICIES ---
+            // Every element renders ONLY from backend data. Absent data hides its element.
+            function populateHotelpage() {
+                const citySlug = propertyData.citySlug || '';
+                const cleanCityName = (propertyData.city || '').split(',')[0];
+
+                document.title = `${propertyData.name} — Hotbeds.ca`;
+                if (citySlug) {
+                    document.getElementById('breadcrumb-city-guide').textContent = `${cleanCityName} Guide`;
+                    document.getElementById('breadcrumb-city-guide').href = `city.html?city=${encodeURIComponent(citySlug)}`;
+                    document.getElementById('top-city-guide-btn').href = `city.html?city=${encodeURIComponent(citySlug)}`;
+                    document.getElementById('location-city-guide-link').href = `city.html?city=${encodeURIComponent(citySlug)}`;
+                }
+                if (propertyData.region) {
+                    activeRegion = propertyData.region;
+                    regionSelect.value = activeRegion;
+                    renderGeoPills(activeRegion);
+                }
+
+                document.getElementById('breadcrumb-hotel').textContent = propertyData.name;
+                document.getElementById('hotel-name').textContent = propertyData.name;
+                document.getElementById('hotel-address').textContent = propertyData.address || '';
+
+                const starCount = (typeof propertyData.stars === 'number') ? propertyData.stars : 0;
+                document.getElementById('hotel-stars').textContent = '★'.repeat(starCount);
+
+                const score = (typeof propertyData.score === 'number') ? propertyData.score : null;
+                const scoreEl = document.getElementById('hotel-score');
+                if (score === null) {
+                    scoreEl.classList.add('hidden');
+                    document.getElementById('hotel-rating-word').textContent = '';
+                    document.getElementById('hotel-reviews').textContent = '';
+                } else {
+                    scoreEl.textContent = score.toFixed(1);
+                    scoreEl.classList.remove('hidden');
+                    document.getElementById('hotel-rating-word').textContent = score >= 4.7 ? 'Exceptional' : (score >= 4.5 ? 'Excellent Stay' : 'Very Good');
+                    document.getElementById('hotel-reviews').textContent = (typeof propertyData.reviews === 'number') ? `${propertyData.reviews} reviews` : '';
+                }
+
+                const descEl = document.getElementById('hotel-description');
+                descEl.textContent = propertyData.description || '';
+                descEl.classList.toggle('hidden', !propertyData.description);
+
+                const badgeEl = document.getElementById('hotel-badge-pill');
+                if (propertyData.badge) { badgeEl.textContent = propertyData.badge; badgeEl.classList.remove('hidden'); }
+                else { badgeEl.classList.add('hidden'); }
+
+                const demandPill = document.getElementById('hotel-demand-pill');
+                if (propertyData.demand) { document.getElementById('hotel-demand-text').textContent = propertyData.demand; demandPill.classList.remove('hidden'); }
+                else { demandPill.classList.add('hidden'); }
+
+                // Taxes + eco fee: backend data only.
+                const taxNote = hotelTaxNote();
+                const taxRow = document.getElementById('policy-tax-row');
+                if (taxNote) { document.getElementById('policy-tax-eco-label').textContent = taxNote; taxRow.classList.remove('hidden'); }
+                else { taxRow.classList.add('hidden'); }
+                const sidebarTaxEl = document.getElementById('sidebar-tax-eco-note');
+                sidebarTaxEl.textContent = taxNote;
+                sidebarTaxEl.classList.toggle('hidden', !taxNote);
+
+                // Check-in/out, front desk, ID: backend policy data only.
+                const hasTimes = propertyData.checkin_time && propertyData.checkout_time;
+                const timeText = hasTimes ? `${propertyData.checkin_time} / ${propertyData.checkout_time}` : '';
+                document.getElementById('highlight-checkin-value').textContent = timeText;
+                document.getElementById('highlight-checkin').classList.toggle('hidden', !hasTimes);
+                document.getElementById('policy-checkin-value').textContent = timeText;
+                document.getElementById('policy-checkin-row').classList.toggle('hidden', !hasTimes);
+                const frontDesk = propertyData.front_desk || '';
+                document.getElementById('highlight-frontdesk-value').textContent = frontDesk;
+                document.getElementById('highlight-frontdesk').classList.toggle('hidden', !frontDesk);
+                const idReq = propertyData.id_requirement || '';
+                document.getElementById('policy-id-value').textContent = idReq;
+                document.getElementById('policy-id-row').classList.toggle('hidden', !idReq);
+
+                // Gallery: backend images only. Empty slots are hidden, never faked.
+                activeGalleryImages = Array.isArray(propertyData.images) ? propertyData.images.filter(Boolean) : [];
+                const galleryGrid = document.getElementById('gallery-grid');
+                galleryGrid.classList.toggle('hidden', !activeGalleryImages.length);
+                const imgIds = ['img-main', 'img-sub-1', 'img-sub-2', 'img-sub-3', 'img-sub-4'];
+                imgIds.forEach((id, idx) => {
+                    const el = document.getElementById(id);
+                    if (!el) return;
+                    if (idx < activeGalleryImages.length) {
+                        el.src = activeGalleryImages[idx];
+                        el.onerror = null;
+                        el.parentElement.classList.remove('hidden');
+                    } else {
+                        el.removeAttribute('src');
+                        el.parentElement.classList.add('hidden');
+                    }
+                });
+
+                // Amenities grid: backend data only.
+                const amenitiesContainer = document.getElementById('amenities-grid');
+                amenitiesContainer.innerHTML = '';
+                const amenities = Array.isArray(propertyData.amenities) ? propertyData.amenities : [];
+                document.getElementById('amenities-section').classList.toggle('hidden', !amenities.length);
+                amenities.forEach(amenity => {
+                    const div = document.createElement('div');
+                    div.className = 'flex items-center gap-2.5 p-3 rounded-xl bg-gray-50 border border-gray-100 text-xs font-bold text-brand-text';
+                    div.innerHTML = `<span class="w-5 h-5 rounded-full bg-red-50 text-brand-red flex items-center justify-center text-[10px] font-black shrink-0">✓</span> <span>${amenity}</span>`;
+                    amenitiesContainer.appendChild(div);
+                });
+
+                // Landmarks + location summary: backend data only.
+                const locSummary = propertyData.location_summary || '';
+                const locSummaryEl = document.getElementById('location-summary');
+                locSummaryEl.textContent = locSummary;
+                locSummaryEl.classList.toggle('hidden', !locSummary);
+                const landmarksList = document.getElementById('landmarks-list');
+                landmarksList.innerHTML = '';
+                const landmarks = Array.isArray(propertyData.landmarks) ? propertyData.landmarks : [];
+                landmarksList.classList.toggle('hidden', !landmarks.length);
+                landmarks.forEach(lm => {
+                    const li = document.createElement('li');
+                    li.className = 'flex items-center gap-2';
+                    li.innerHTML = `<span class="text-brand-red">📍</span> <span>${lm}</span>`;
+                    landmarksList.appendChild(li);
+                });
+            }
+
+            // Reload the hotelpage from the backend and re-render. No caching: every
+            // date/guest/residency change re-queries live rates (ETG 3.2).
+            async function refreshHotelpage() {
+                document.getElementById('hotel-notice').classList.add('hidden');
+                const errEl = document.getElementById('calc-error');
+                if (getNightCount() > 30) {
+                    const d1 = new Date(calcCheckin.value);
+                    const nextD = new Date(d1);
+                    nextD.setDate(nextD.getDate() + 30);
+                    calcCheckout.value = fmt(nextD);
+                    errEl.textContent = 'Stays are limited to 30 nights per booking. Check-out adjusted.';
+                    errEl.classList.remove('hidden');
+                } else {
+                    errEl.classList.add('hidden');
+                }
+                const data = await loadHotelpage();
+                if (!data) {
+                    document.getElementById('hotel-load-error').classList.remove('hidden');
+                    document.getElementById('hotel-content').classList.add('hidden');
+                    document.title = 'Hotel Unavailable — Hotbeds.ca';
+                    return;
+                }
+                propertyData = data;
+                document.getElementById('hotel-load-error').classList.add('hidden');
+                document.getElementById('hotel-content').classList.remove('hidden');
+                populateHotelpage();
+                renderRoomsMatrix();
+            }
+
+            // --- 6. ROOM MATRIX & MULTI-NIGHT STAY CALCULATOR (API RATES ONLY) ---
+            let activeRoomFilter = 'all';
+
+            function getNightCount() {
+                const d1 = new Date(calcCheckin.value);
+                const d2 = new Date(calcCheckout.value);
+                let diff = Math.round((d2 - d1) / (1000 * 60 * 60 * 24));
+                if (isNaN(diff) || diff <= 0) {
+                    const nextD = new Date(d1);
+                    nextD.setDate(nextD.getDate() + 1);
+                    calcCheckout.value = fmt(nextD);
+                    diff = 1;
+                }
+                return diff;
+            }
+
+            function renderRoomsMatrix() {
+                const nights = getNightCount();
+                const rooms = (Array.isArray(propertyData.rooms) ? propertyData.rooms : [])
+                    .filter(r => r && isFinite(parseFloat(r.price)));
+                const roomsContainer = document.getElementById('rooms-container');
+                roomsContainer.innerHTML = '';
+
+                if (!rooms.length) {
+                    document.getElementById('jumpbar-start-price').textContent = '—';
+                    document.getElementById('mobile-bar-price').textContent = '—';
+                    document.getElementById('sidebar-base-rate').textContent = '—';
+                    document.getElementById('sidebar-total-rate').textContent = '—';
+                    document.getElementById('sidebar-nights-pill').textContent = `${nights} ${nights === 1 ? 'Night' : 'Nights'}`;
+                    document.getElementById('sidebar-nights-count').textContent = nights;
+                    roomsContainer.innerHTML = `
+                        <div class="bg-white p-10 rounded-2xl border border-gray-200 text-center shadow-soft">
+                            <h3 class="text-lg font-black text-brand-text mb-1">No Rooms With Live Rates for These Dates</h3>
+                            <p class="text-xs text-gray-500">Try different dates or fewer guests.</p>
+                        </div>
+                    `;
+                    return;
+                }
+
+                const minPrice = Math.min(...rooms.map(r => parseFloat(r.price)));
+                const minSubtotal = minPrice * nights;
+
+                document.getElementById('jumpbar-start-price').textContent = `$${minPrice.toFixed(0)} CAD`;
+                document.getElementById('mobile-bar-price').textContent = `$${minPrice.toFixed(0)}`;
+                document.getElementById('sidebar-nights-pill').textContent = `${nights} ${nights === 1 ? 'Night' : 'Nights'}`;
+                document.getElementById('sidebar-nights-count').textContent = nights;
+                document.getElementById('sidebar-base-rate').textContent = `$${minPrice.toFixed(2)} CAD`;
+                document.getElementById('sidebar-total-rate').textContent = `$${minSubtotal.toFixed(2)} CAD`;
+
+                const filteredRooms = rooms.filter(r => {
+                    if (activeRoomFilter === 'free_cancel') return !!r.free_cancellation_before || r.non_refundable === false;
+                    if (activeRoomFilter === 'suite') return r.category === 'suite' || (r.name || '').toLowerCase().includes('suite');
+                    return true;
+                });
+
+                if (!filteredRooms.length) {
+                    roomsContainer.innerHTML = `
+                        <div class="bg-white p-10 rounded-2xl border border-gray-200 text-center shadow-soft">
+                            <h3 class="text-lg font-black text-brand-text mb-1">No Rooms Match That Filter</h3>
+                            <p class="text-xs text-gray-500">Try the "All Rooms" filter.</p>
+                        </div>
+                    `;
+                    return;
+                }
+
+                filteredRooms.forEach((room) => {
+                    const roomPrice = parseFloat(room.price);
+                    const stayTotal = (roomPrice * nights).toFixed(2);
+
+                    const chips = [];
+                    if (room.beds) chips.push(`<span class="bg-gray-100 px-2.5 py-1 rounded-lg">🛏️ ${room.beds}</span>`);
+                    if (room.sleeps) chips.push(`<span class="bg-gray-100 px-2.5 py-1 rounded-lg">👥 Sleeps ${room.sleeps}</span>`);
+                    if (room.sqft) chips.push(`<span class="bg-gray-100 px-2.5 py-1 rounded-lg">📏 ${room.sqft} sq ft</span>`);
+
+                    // Cancellation: backend rate data only. Silence, never invention.
+                    const cancelLine = room.free_cancellation_before
+                        ? `✓ Free cancellation before ${new Date(room.free_cancellation_before).toLocaleString('en-CA', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`
+                        : (room.cancellation_note || (room.non_refundable ? '✕ Non-Refundable Rate' : ''));
+                    const cancelLi = cancelLine
+                        ? `<li class="flex items-center gap-1.5 ${room.non_refundable && !room.free_cancellation_before ? 'text-brand-red' : 'text-green-600'} font-bold"><span>${cancelLine}</span></li>`
+                        : '';
+
+                    const leftBadge = (typeof room.left === 'number')
+                        ? `<span class="absolute top-3 left-3 bg-brand-red text-white text-[9px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded shadow">Only ${room.left} Left</span>`
+                        : '';
+
+                    const roomTaxParts = (room.taxes_not_included || propertyData.taxes_not_included || []).map(t => `${t.name} $${Number(t.amount).toFixed(2)}`);
+                    if (propertyData.hasEcoFee && Number(propertyData.ecoFeePerNight) > 0) roomTaxParts.push(`$${Number(propertyData.ecoFeePerNight).toFixed(2)}/nt Eco Fee`);
+                    const roomTaxNote = roomTaxParts.length ? 'Plus ' + roomTaxParts.join(', ') + ' not included' : (room.tax_note || propertyData.tax_note || '');
+                    const taxLine = roomTaxNote ? `<span class="text-[9px] font-semibold text-gray-400 block mt-0.5">${roomTaxNote}</span>` : '';
+
+                    const roomImgHtml = room.img
+                        ? `<img src="${room.img}" alt="${room.name}" class="w-full h-full object-cover">`
+                        : `<div class="w-full h-full bg-gray-100"></div>`;
+
+                    const reserveBtn = room.book_hash
+                        ? `<button type="button" onclick="reserveRoom('${room.book_hash}')" class="w-full bg-brand-red hover:bg-brand-redDark text-white font-extrabold py-3.5 px-5 rounded-xl shadow-md transition uppercase tracking-widest text-xs">Reserve Room &rarr;</button>`
+                        : `<span class="block text-center text-[11px] font-bold text-gray-400 py-3.5">Rate unavailable for these dates</span>`;
+
+                    const card = document.createElement('div');
+                    card.className = 'bg-white rounded-2xl border border-gray-200 overflow-hidden shadow-soft hover:shadow-soft-lg transition-all flex flex-col md:flex-row';
+
+                    card.innerHTML = `
+                        <div class="md:w-1/4 h-48 md:h-auto bg-gray-100 relative overflow-hidden">
+                            ${roomImgHtml}
+                            ${leftBadge}
+                        </div>
+                        <div class="md:w-3/4 p-5 sm:p-6 flex flex-col justify-between">
+                            <div class="flex flex-col md:flex-row justify-between gap-6">
+                                <div class="space-y-2.5">
+                                    <h3 class="text-lg sm:text-xl font-black text-brand-text">${room.name}</h3>
+                                    <div class="flex flex-wrap items-center gap-2.5 text-xs font-bold text-gray-500">
+                                        ${chips.join('')}
+                                    </div>
+                                    <ul class="text-xs font-semibold space-y-1 pt-1">
+                                        ${cancelLi}
+                                    </ul>
+                                </div>
+
+                                <div class="flex flex-col md:items-end justify-between border-t md:border-t-0 md:border-l border-gray-100 pt-4 md:pt-0 md:pl-6 md:w-64 shrink-0">
+                                    <div class="md:text-right mb-3">
+                                        <span class="text-[10px] font-extrabold text-gray-400 uppercase tracking-widest block">Nightly Rate</span>
+                                        <div class="text-3xl font-black text-brand-text tracking-tighter">$${roomPrice.toFixed(2)} <span class="text-xs font-bold text-gray-400">CAD</span></div>
+                                        <span class="text-[11px] font-bold text-gray-600 block mt-0.5">
+                                            ${nights} ${nights === 1 ? 'night' : 'nights'} room subtotal: <strong>$${stayTotal} CAD</strong>
+                                        </span>
+                                        ${taxLine}
+                                    </div>
+
+                                    ${reserveBtn}
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                    roomsContainer.appendChild(card);
+                });
+            }
+
+            // Reserve runs the ETG prebook flow server-side with the rate's book hash.
+            // No prebook, no checkout. No price is ever passed to checkout from this page.
+            window.reserveRoom = async function(bookHash) {
+                const notice = document.getElementById('hotel-notice');
+                try {
+                    const res = await fetch('/api/prebook', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ book_hash: bookHash }) });
+                    if (!res.ok) throw new Error('prebook failed');
+                    const pre = await res.json();
+                    if (!pre || !pre.prebook_hash) throw new Error('prebook failed');
+                    const params = new URLSearchParams({
+                        prebook: pre.prebook_hash,
+                        checkin: calcCheckin.value,
+                        checkout: calcCheckout.value,
+                        guests: calcGuests.value,
+                        children: calcChildren.value,
+                        residency: calcResidency.value
+                    });
+                    document.querySelectorAll('#calc-child-ages select').forEach(s => params.append('child_age[]', s.value));
+                    window.location.href = `checkout.html?${params.toString()}`;
+                } catch (e) {
+                    notice.textContent = 'That rate is no longer available. Room rates refreshed below.';
+                    notice.classList.remove('hidden');
+                    refreshHotelpage();
+                }
+            };
+
+            calcCheckin.addEventListener('change', refreshHotelpage);
+            calcCheckout.addEventListener('change', refreshHotelpage);
+            calcGuests.addEventListener('change', refreshHotelpage);
+            calcResidency.addEventListener('change', refreshHotelpage);
+            calcChildren.addEventListener('change', refreshHotelpage);
+
+            document.querySelectorAll('.room-filter-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    document.querySelectorAll('.room-filter-btn').forEach(b => {
+                        b.className = 'room-filter-btn px-3.5 py-1.5 rounded-full text-xs font-bold bg-white border border-gray-200 text-gray-600 hover:border-brand-red transition whitespace-nowrap';
+                    });
+                    e.currentTarget.className = 'room-filter-btn px-3.5 py-1.5 rounded-full text-xs font-bold bg-brand-text text-white transition whitespace-nowrap';
+                    activeRoomFilter = e.currentTarget.getAttribute('data-room-filter');
+                    renderRoomsMatrix();
+                });
+            });
+
+            refreshHotelpage();
+
+            // --- 8. SHARE & SAVE BUTTONS ---
+            document.getElementById('share-property-btn').addEventListener('click', () => {
+                navigator.clipboard.writeText(window.location.href);
+                const lbl = document.getElementById('share-btn-label');
+                lbl.textContent = '✓ Link Copied';
+                setTimeout(() => { lbl.textContent = 'Share'; }, 2000);
+            });
+
+            document.getElementById('save-property-btn').addEventListener('click', () => {
+                const icon = document.getElementById('save-heart-icon');
+                const lbl = document.getElementById('save-btn-label');
+                icon.textContent = '♥';
+                icon.classList.add('text-brand-red');
+                lbl.textContent = 'Saved';
+            });
+
+        });
+    </script>
+</body>
+</html>

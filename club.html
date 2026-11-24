@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<!--
+  RATEHAWK-READY VERSION — built 2026-11-13 from the mockup (edited/club.html, untouched).
+  Backend contract this page expects:
+    Supabase (Hotbeds Canada project) — member_leads {full_name, email, phone,
+    city_interest, brand_source, signup_funnel, metadata, created_at}
+         -> insert via @supabase/supabase-js@2; returns the inserted row.
+         The signup form writes full_name, email, phone, city (as city_interest),
+         brand_source 'Hotbeds', signup_funnel 'club', and address / region /
+         referral inside metadata. There is no member session on this page:
+         the member card shows only right after a successful enrollment.
+         SMS verification, if required, is a backend step.
+    GET  /api/featured -> { data: [{hotel_id, name, city_label, prov, image,
+         rating, price, currency, badge}] }
+         Featured cards link to hotel.html, which re-fetches live rates. Card
+         prices are display-only and never used for booking.
+  The featured section stays hidden until the /api/featured backend returns data.
+  The signup form enrolls via Supabase member_leads.
+-->
+<html lang="en" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hot Beds Club — Automatic Enrollment | Hotbeds.ca</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            red: '#e63946',
+                            redDark: '#c92a37',
+                            light: '#f8fafc',
+                            white: '#ffffff',
+                            text: '#0f172a',
+                            muted: '#64748b'
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'Segoe UI', 'Roboto', 'sans-serif'],
+                    },
+                    boxShadow: {
+                        'soft': '0 4px 20px rgba(0, 0, 0, 0.05)',
+                        'soft-lg': '0 10px 30px rgba(0, 0, 0, 0.09)',
+                        'soft-xl': '0 20px 40px rgba(0, 0, 0, 0.14)',
+                    }
+                }
+            }
+        }
+
+        // Global Mobile Menu Controller (Bulletproof 44x44px tap target & ☰ to ✕ icon swap)
+        window.toggleMobileMenu = function(forceClose = false) {
+            const menu = document.getElementById('mobile-menu');
+            const openIcon = document.getElementById('menu-icon-open');
+            const closeIcon = document.getElementById('menu-icon-close');
+            const btn = document.getElementById('mobile-menu-btn');
+            if (!menu) return;
+
+            const isHidden = menu.classList.contains('hidden');
+            if (forceClose || !isHidden) {
+                menu.classList.add('hidden');
+                if (openIcon) openIcon.classList.remove('hidden');
+                if (closeIcon) closeIcon.classList.add('hidden');
+                if (btn) btn.setAttribute('aria-expanded', 'false');
+            } else {
+                menu.classList.remove('hidden');
+                if (openIcon) openIcon.classList.add('hidden');
+                if (closeIcon) closeIcon.classList.remove('hidden');
+                if (btn) btn.setAttribute('aria-expanded', 'true');
+            }
+        };
+    </script>
+
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+            overflow-x: hidden;
+        }
+        .hide-scrollbar::-webkit-scrollbar { display: none; }
+        .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        .club-hero-bg {
+            background-image: url('https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=2000&q=80');
+            background-size: cover;
+            background-position: center;
+            filter: blur(2px);
+            transform: scale(1.04);
+        }
+
+        @keyframes pulse-dot {
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(230, 57, 70, 0.7); }
+            70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(230, 57, 70, 0); }
+            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(230, 57, 70, 0); }
+        }
+        .fomo-dot {
+            animation: pulse-dot 2s infinite;
+        }
+    </style>
+</head>
+<body class="text-brand-text flex flex-col min-h-screen">
+
+    <!-- ================================================================= -->
+    <!-- 1. STICKY UNIFIED HEADER & BULLETPROOF MOBILE MENU                -->
+    <!-- ================================================================= -->
+    <header class="sticky top-0 w-full z-50 flex flex-col bg-white border-b border-gray-200 shadow-sm">
+        
+        <!-- Top Utility Bar & Nationwide Region Selector -->
+        <div class="bg-slate-900 text-white py-1.5 px-3 sm:px-6">
+            <div class="max-w-7xl mx-auto flex justify-between items-center gap-2 text-[10px] sm:text-[11px]">
+                <a href="#member-pass-card" class="flex items-center gap-1.5 font-medium text-gray-200 hover:text-white transition min-w-0">
+                    <span class="w-2 h-2 rounded-full bg-brand-red animate-pulse shrink-0"></span>
+                    <span class="truncate">
+                        <strong>HOT BEDS CLUB:</strong> Automatic Enrollment — Complimentary 1st Year &rarr;
+                    </span>
+                </a>
+
+                <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+                    <div class="flex items-center gap-1 bg-white/10 px-2 py-0.5 rounded-full border border-white/15">
+                        <span class="text-brand-red text-[10px]">📍</span>
+                        <label for="region-select" class="sr-only">Select Region</label>
+                        <select id="region-select" class="bg-transparent text-white font-bold text-[10px] sm:text-[11px] focus:outline-none cursor-pointer pr-1">
+                            <option value="ALL" class="text-slate-900 font-bold">All Canada</option>
+                            <option value="ON" class="text-slate-900 font-bold" selected>Ontario (ON)</option>
+                            <option value="BC" class="text-slate-900 font-bold">British Columbia (BC)</option>
+                            <option value="AB" class="text-slate-900 font-bold">Alberta (AB)</option>
+                            <option value="QC" class="text-slate-900 font-bold">Quebec (QC)</option>
+                            <option value="PR" class="text-slate-900 font-bold">Prairies (MB/SK)</option>
+                            <option value="AT" class="text-slate-900 font-bold">Atlantic (NS/NB/NL)</option>
+                        </select>
+                    </div>
+                    <span class="font-bold text-gray-300 hidden md:inline">CAD $</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Navigation Bar (All 7 Required Routes) -->
+        <div class="max-w-7xl mx-auto w-full px-3 sm:px-6 lg:px-8 relative bg-white">
+            <div class="flex justify-between items-center h-16 sm:h-20 gap-2">
+                
+                <!-- Brand Logo -->
+                <div class="flex-shrink-0 flex items-center">
+                    <a href="index.html" class="flex items-center">
+                        <img src="LOGO.png" alt="Hotbeds.ca" class="h-9 sm:h-12 md:h-14 w-auto object-contain" onerror="this.onerror=null; this.outerHTML='<span class=\'font-black text-2xl sm:text-3xl tracking-tighter text-brand-text uppercase\'>Hot<span class=\'text-brand-red\'>beds</span><span class=\'text-xs font-bold text-gray-400\'>.ca</span></span>'">
+                    </a>
+                </div>
+                
+                <!-- Desktop Navigation Links -->
+                <nav class="hidden lg:flex items-center space-x-6 xl:space-x-7">
+                    <a href="cities.html" class="text-brand-text hover:text-brand-red font-bold transition-colors uppercase text-[11px] tracking-widest">Cities</a>
+                    <a href="results.html" class="text-brand-text hover:text-brand-red font-bold transition-colors uppercase text-[11px] tracking-widest">Search Stays</a>
+                    <a href="corporate.html" class="text-brand-text hover:text-brand-red font-bold transition-colors uppercase text-[11px] tracking-widest">Corporate Desk</a>
+                    <a href="partners.html" class="text-brand-text hover:text-brand-red font-bold transition-colors uppercase text-[11px] tracking-widest">Partner Network</a>
+                    <a href="manage-booking.html" class="text-brand-text hover:text-brand-red font-bold transition-colors uppercase text-[11px] tracking-widest">My Booking</a>
+                    <a href="club.html" class="text-brand-red font-black transition-colors uppercase text-[11px] tracking-widest border-b-2 border-brand-red pb-1">Hot Beds Club</a>
+                    <a href="legal.html" class="text-gray-500 hover:text-brand-red font-bold transition-colors uppercase text-[11px] tracking-widest">Legal</a>
+                </nav>
+                
+                <!-- Right CTA: Hot Beds Club Pill + 44x44px Mobile Hamburger Button -->
+                <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+                    <!-- HEADER PILL: Hot Beds Club -->
+                    <a href="club.html" id="header-club-btn" class="group flex items-center gap-2 bg-brand-text hover:bg-black text-white p-1 pr-3 sm:pr-4 rounded-full shadow-sm border border-gray-800 transition-all">
+                        <div class="w-7 h-7 sm:w-8 sm:h-8 bg-brand-red rounded-full flex items-center justify-center shadow-inner group-hover:scale-105 transition-transform shrink-0">
+                            <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"></path></svg>
+                        </div>
+                        <div class="flex flex-col justify-center text-left">
+                            <span class="text-[9px] sm:text-[10px] font-extrabold uppercase tracking-wider text-white leading-none">Hot Beds Club</span>
+                            <span class="text-[8px] sm:text-[9px] font-bold text-gray-300 uppercase tracking-wider mt-0.5">
+                                JOIN FREE
+                            </span>
+                        </div>
+                    </a>
+
+                    <!-- Bulletproof 44x44px (w-11 h-11) Mobile Hamburger Toggle with ☰ to ✕ swap -->
+                    <button type="button" id="mobile-menu-btn" onclick="window.toggleMobileMenu()" aria-label="Toggle Navigation Menu" aria-expanded="false" class="lg:hidden w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl bg-gray-100 hover:bg-gray-200 border border-gray-200 flex items-center justify-center text-brand-text hover:text-brand-red focus:outline-none transition shrink-0">
+                        <span id="menu-icon-open" class="text-xl font-black leading-none pointer-events-none select-none">☰</span>
+                        <span id="menu-icon-close" class="text-xl font-black leading-none pointer-events-none select-none hidden">✕</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Mobile Dropdown Navigation Drawer (All 7 Required Routes) -->
+            <div id="mobile-menu" class="hidden lg:hidden absolute top-full left-0 right-0 w-full bg-white border-b-2 border-gray-200 shadow-2xl z-50 flex flex-col divide-y divide-gray-100">
+                <a href="cities.html" onclick="window.toggleMobileMenu(true)" class="px-5 py-3.5 text-brand-text font-extrabold hover:bg-gray-50 uppercase tracking-widest text-xs flex justify-between items-center">
+                    <span>Canadian Cities Directory</span>
+                    <span class="text-gray-400">&rarr;</span>
+                </a>
+                <a href="results.html" onclick="window.toggleMobileMenu(true)" class="px-5 py-3.5 text-brand-text font-extrabold hover:bg-gray-50 uppercase tracking-widest text-xs flex justify-between items-center">
+                    <span>Search Hotel Stays</span>
+                    <span class="text-gray-400">&rarr;</span>
+                </a>
+                <a href="corporate.html" onclick="window.toggleMobileMenu(true)" class="px-5 py-3.5 text-brand-text font-extrabold hover:bg-gray-50 uppercase tracking-widest text-xs flex justify-between items-center">
+                    <span>Corporate &amp; Group Blocks (5+ Rooms)</span>
+                    <span class="text-gray-400">&rarr;</span>
+                </a>
+                <a href="partners.html" onclick="window.toggleMobileMenu(true)" class="px-5 py-3.5 text-brand-text font-extrabold hover:bg-gray-50 uppercase tracking-widest text-xs flex justify-between items-center">
+                    <span>Partner Network</span>
+                    <span class="text-gray-400">&rarr;</span>
+                </a>
+                <a href="manage-booking.html" onclick="window.toggleMobileMenu(true)" class="px-5 py-3.5 text-brand-text font-extrabold hover:bg-gray-50 uppercase tracking-widest text-xs flex justify-between items-center">
+                    <span>Manage My Booking</span>
+                    <span class="text-gray-400">&rarr;</span>
+                </a>
+                <a href="club.html" onclick="window.toggleMobileMenu(true)" class="px-5 py-4 bg-slate-900 text-white font-black uppercase tracking-widest text-xs flex justify-between items-center">
+                    <span>★ Hot Beds Club</span>
+                    <span class="text-brand-red">Active Hub</span>
+                </a>
+                <a href="legal.html" onclick="window.toggleMobileMenu(true)" class="px-5 py-3.5 text-gray-500 font-extrabold hover:bg-gray-50 uppercase tracking-widest text-xs flex justify-between items-center">
+                    <span>Legal &amp; Privacy</span>
+                    <span class="text-gray-400">&rarr;</span>
+                </a>
+            </div>
+        </div>
+
+        <!-- Quick-Select Canadian City Guide Pills Bar -->
+        <div class="bg-gray-50 border-t border-gray-100 py-2">
+            <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+                <div class="flex gap-2 overflow-x-auto hide-scrollbar items-center">
+                    <span class="text-[10px] font-extrabold text-gray-400 uppercase tracking-widest mr-1 hidden sm:inline whitespace-nowrap">
+                        City Guides:
+                    </span>
+                    <div id="city-pills-container" class="flex gap-1.5 sm:gap-2 items-center">
+                        <!-- Populated dynamically by JS -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- ================================================================= -->
+    <!-- 2. HERO SECTION & CLUB PASS ACTIVATION -->
+    <!-- ================================================================= -->
+    <section class="relative w-full py-12 lg:py-16 flex items-center justify-center overflow-hidden shrink-0">
+        <div class="absolute inset-0 z-0 overflow-hidden">
+            <div class="absolute inset-0 club-hero-bg"></div>
+            <div class="absolute inset-0 bg-gradient-to-b from-slate-950/90 via-slate-950/85 to-slate-950/95 backdrop-blur-[2px]"></div>
+        </div>
+
+        <div class="relative z-10 w-full max-w-7xl px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+            
+            <!-- Left Column: Clean Value Proposition -->
+            <div class="lg:col-span-7 text-white space-y-6">
+                <div class="inline-flex flex-wrap items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 border border-white/20 text-white text-[10px] sm:text-xs font-extrabold uppercase tracking-widest backdrop-blur-sm">
+                    <span>Complimentary 1st Year • $0.00 Enrollment</span>
+                </div>
+
+                <h1 class="text-3xl sm:text-5xl xl:text-6xl font-black tracking-tighter leading-[1.06]">
+                    Hot Beds Club — <br><span class="text-brand-red">Simple, Automatic Membership.</span>
+                </h1>
+
+                <p class="text-gray-300 text-sm sm:text-base xl:text-lg font-medium leading-relaxed max-w-2xl">
+                    Every guest who books a stay on Hotbeds.ca is automatically enrolled in the Hot Beds Club on their first reservation — or you can activate your complimentary member profile right now (<strong>$0.00 fee</strong>).
+                </p>
+
+                <!-- 3 Executive Value Props -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
+                    <div class="bg-white/5 border border-white/10 rounded-2xl p-4 backdrop-blur-sm">
+                        <div class="text-brand-red text-xs font-black uppercase tracking-wider mb-1">Member Prices</div>
+                        <h3 class="text-sm font-extrabold text-white">Lower Rates, Automatically</h3>
+                        <p class="text-[11px] text-gray-300 mt-1">Members see lower rates on every stay — no codes, no searching.</p>
+                    </div>
+
+                    <div class="bg-white/5 border border-white/10 rounded-2xl p-4 backdrop-blur-sm">
+                        <div class="text-emerald-400 text-xs font-black uppercase tracking-wider mb-1">Automatic</div>
+                        <h3 class="text-sm font-extrabold text-white">First-Stay Enrollment</h3>
+                        <p class="text-[11px] text-gray-300 mt-1">Book any room and your email is automatically registered as a member.</p>
+                    </div>
+
+                    <div class="bg-white/5 border border-white/10 rounded-2xl p-4 backdrop-blur-sm">
+                        <div class="text-amber-400 text-xs font-black uppercase tracking-wider mb-1">Manage Stays</div>
+                        <h3 class="text-sm font-extrabold text-white">Receipts &amp; Vouchers</h3>
+                        <p class="text-[11px] text-gray-300 mt-1">View your voucher and itemized receipt anytime in the My Booking portal.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Column: State A (Sign-Up Form) / State B (Active Member Card) -->
+            <div id="member-pass-card" class="lg:col-span-5 w-full max-w-md mx-auto lg:max-w-none">
+                
+                <!-- State A: Unenrolled Sign-Up Form -->
+                <div id="state-a-form" class="bg-white rounded-3xl shadow-[0_25px_60px_rgba(0,0,0,0.5)] border border-gray-200 overflow-hidden">
+                    <div class="bg-slate-900 text-white px-6 py-4 flex justify-between items-center border-b border-gray-800">
+                        <div>
+                            <span class="text-[10px] font-extrabold uppercase tracking-widest text-brand-red block">Member Registration</span>
+                            <h2 class="text-lg font-black tracking-tight">Activate Your Free Club Pass</h2>
+                        </div>
+                        <div class="text-right">
+                            <span class="text-[10px] font-bold text-gray-400 uppercase block">Fee</span>
+                            <span class="text-sm font-black text-emerald-400 uppercase">$0.00 Free</span>
+                        </div>
+                    </div>
+
+                    <div class="p-6 sm:p-7">
+                        <p id="club-signup-error" class="hidden bg-red-50 border border-red-200 text-brand-red text-xs font-bold p-3.5 rounded-xl mb-5"></p>
+
+                        <form id="club-signup-form" class="space-y-3.5">
+                            <!-- Full Name -->
+                            <div>
+                                <label for="form-fullname" class="block text-[10px] font-extrabold text-gray-500 uppercase tracking-wider mb-1">Full Legal Name</label>
+                                <input type="text" id="form-fullname" required placeholder="e.g. Your full name" class="w-full p-3 rounded-xl bg-gray-50 border border-gray-200 focus:border-brand-red focus:bg-white focus:ring-2 focus:ring-brand-red/20 outline-none text-sm font-semibold text-brand-text transition">
+                            </div>
+
+                            <!-- Email & Phone (2-Column Grid) -->
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label for="form-email" class="block text-[10px] font-extrabold text-gray-500 uppercase tracking-wider mb-1">Email Address</label>
+                                    <input type="email" id="form-email" required placeholder="e.g. name@domain.com" class="w-full p-3 rounded-xl bg-gray-50 border border-gray-200 focus:border-brand-red focus:bg-white focus:ring-2 focus:ring-brand-red/20 outline-none text-sm font-semibold text-brand-text transition">
+                                </div>
+                                <div>
+                                    <label for="form-phone" class="block text-[10px] font-extrabold text-gray-500 uppercase tracking-wider mb-1">Mobile Phone Number</label>
+                                    <input type="tel" id="form-phone" required placeholder="+1 (905) 555-0123" class="w-full p-3 rounded-xl bg-gray-50 border border-gray-200 focus:border-brand-red focus:bg-white focus:ring-2 focus:ring-brand-red/20 outline-none text-sm font-semibold text-brand-text transition">
+                                </div>
+                            </div>
+
+                            <!-- Home Address -->
+                            <div>
+                                <label for="form-address" class="block text-[10px] font-extrabold text-gray-500 uppercase tracking-wider mb-1">Home Street Address</label>
+                                <input type="text" id="form-address" required placeholder="e.g. 128 King Street West, Unit 4B" class="w-full p-3 rounded-xl bg-gray-50 border border-gray-200 focus:border-brand-red focus:bg-white focus:ring-2 focus:ring-brand-red/20 outline-none text-sm font-semibold text-brand-text transition">
+                            </div>
+
+                            <!-- City & Province/Region (2-Column Grid) -->
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label for="form-city" class="block text-[10px] font-extrabold text-gray-500 uppercase tracking-wider mb-1">City</label>
+                                    <input type="text" id="form-city" required placeholder="e.g. Hamilton" class="w-full p-3 rounded-xl bg-gray-50 border border-gray-200 focus:border-brand-red focus:bg-white focus:ring-2 focus:ring-brand-red/20 outline-none text-sm font-semibold text-brand-text transition">
+                                </div>
+                                <div>
+                                    <label for="form-region" class="block text-[10px] font-extrabold text-gray-500 uppercase tracking-wider mb-1">Province / Territory</label>
+                                    <select id="form-region" required class="w-full p-3 rounded-xl bg-gray-50 border border-gray-200 focus:border-brand-red focus:bg-white outline-none text-sm font-semibold text-brand-text transition">
+                                        <option value="ON" selected>Ontario (ON)</option>
+                                        <option value="BC">British Columbia (BC)</option>
+                                        <option value="AB">Alberta (AB)</option>
+                                        <option value="QC">Quebec (QC)</option>
+                                        <option value="PR">Prairies (MB/SK)</option>
+                                        <option value="AT">Atlantic Canada (NS/NB/NL)</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <!-- How Did You Hear About Us / Referral -->
+                            <div>
+                                <label for="form-referral" class="block text-[10px] font-extrabold text-gray-500 uppercase tracking-wider mb-1">How Did You Hear About Us? (Or Referral Name)</label>
+                                <input type="text" id="form-referral" placeholder="e.g. Google Search, Instagram, Friend's Name" class="w-full p-3 rounded-xl bg-gray-50 border border-gray-200 focus:border-brand-red focus:bg-white focus:ring-2 focus:ring-brand-red/20 outline-none text-sm font-semibold text-brand-text transition">
+                            </div>
+
+                            <!-- Submit Button -->
+                            <button type="submit" class="w-full bg-brand-red hover:bg-brand-redDark text-white font-black py-4 px-5 rounded-xl shadow-lg transform transition active:scale-[0.99] uppercase tracking-widest text-xs sm:text-sm flex items-center justify-center mt-2">
+                                <span>Activate My Free Club Pass &rarr;</span>
+                            </button>
+                        </form>
+
+                        <div class="mt-4 pt-4 border-t border-gray-100 flex items-center justify-between text-[11px] text-gray-400 font-semibold">
+                            <span>✓ No credit card required</span>
+                            <span>✓ Complimentary 1st year</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- State B: Active Member Wallet (shows after a successful enrollment) -->
+                <div id="state-b-wallet" class="hidden bg-white rounded-3xl shadow-[0_25px_60px_rgba(0,0,0,0.5)] border border-gray-200 overflow-hidden">
+                    <div class="bg-gradient-to-br from-slate-900 via-slate-800 to-slate-950 text-white p-6 sm:p-7 relative overflow-hidden">
+                        <div class="absolute -right-10 -top-10 w-40 h-40 rounded-full bg-brand-red/20 blur-2xl pointer-events-none"></div>
+
+                        <div class="flex justify-between items-start mb-5 relative z-10">
+                            <div>
+                                <div class="inline-flex items-center gap-1.5 bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 text-[10px] font-black uppercase tracking-widest px-2.5 py-0.5 rounded-full mb-1.5">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                                    <span>Active Member Pass</span>
+                                </div>
+                                <h2 class="text-xl font-black tracking-tight text-white">Hot Beds Club Member Card</h2>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-3 text-left relative z-10 pt-3 border-t border-white/10">
+                            <div>
+                                <span class="text-[9px] font-bold uppercase tracking-widest text-gray-400 block">Registered Name</span>
+                                <span id="wallet-name-val" class="text-xs font-extrabold text-white truncate block"></span>
+                            </div>
+                            <div>
+                                <span class="text-[9px] font-bold uppercase tracking-widest text-gray-400 block">Email Address</span>
+                                <span id="wallet-email-val" class="text-xs font-extrabold text-white truncate block"></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="p-6 space-y-3.5">
+                        <a href="results.html" class="w-full bg-brand-red hover:bg-brand-redDark text-white font-black py-3.5 px-4 rounded-xl text-center uppercase tracking-widest text-xs transition shadow-md flex items-center justify-center gap-1.5">
+                            <span>Search Canadian Stays</span>
+                            <span>&rarr;</span>
+                        </a>
+                        <a href="manage-booking.html" class="w-full bg-slate-900 hover:bg-black text-white font-extrabold py-3.5 px-4 rounded-xl text-center uppercase tracking-widest text-xs transition flex items-center justify-center">
+                            <span>Manage My Booking</span>
+                        </a>
+
+                        <div class="text-center pt-2">
+                            <button type="button" onclick="window.resetMemberForm()" class="text-xs text-gray-400 hover:text-gray-600 font-bold underline">
+                                Edit Registration Details
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+        </div>
+    </section>
+
+    <!-- ================================================================= -->
+    <!-- MAIN WORKSPACE                                                    -->
+    <!-- ================================================================= -->
+    <main class="flex-grow w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-16">
+
+        <!-- ============================================================= -->
+        <!-- 3. HOW HOT BEDS CLUB WORKS (SIMPLE 3-STEP STRIP)              -->
+        <!-- ============================================================= -->
+        <section id="how-it-works" class="bg-white rounded-3xl border border-gray-200 p-6 sm:p-10 shadow-soft">
+            <div class="text-center max-w-2xl mx-auto mb-10">
+                <span class="text-[10px] font-extrabold uppercase tracking-widest text-brand-red block mb-1">Straightforward &amp; Transparent</span>
+                <h2 class="text-2xl sm:text-3xl font-black text-brand-text uppercase tracking-tight">How Hot Beds Club Works</h2>
+                <p class="text-gray-500 text-xs sm:text-sm font-medium mt-1">No complicated tiers and no hidden fees.</p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <!-- Step 1 -->
+                <div class="bg-gray-50 rounded-2xl p-6 border border-gray-200/80">
+                    <div class="flex items-center justify-between mb-4">
+                        <span class="w-10 h-10 rounded-xl bg-slate-900 text-white font-black text-sm flex items-center justify-center">01</span>
+                        <span class="text-[10px] font-extrabold uppercase tracking-widest text-brand-red bg-red-50 px-2.5 py-1 rounded-full">Coast-to-Coast</span>
+                    </div>
+                    <h3 class="text-lg font-black text-brand-text mb-2">Search Coast-to-Coast Inventory</h3>
+                    <p class="text-xs text-gray-600 leading-relaxed">
+                        Browse our picks across 18 major Canadian cities with upfront CAD pricing.
+                    </p>
+                </div>
+
+                <!-- Step 2 -->
+                <div class="bg-gray-50 rounded-2xl p-6 border border-gray-200/80">
+                    <div class="flex items-center justify-between mb-4">
+                        <span class="w-10 h-10 rounded-xl bg-brand-red text-white font-black text-sm flex items-center justify-center">02</span>
+                        <span class="text-[10px] font-extrabold uppercase tracking-widest text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full">Automatic</span>
+                    </div>
+                    <h3 class="text-lg font-black text-brand-text mb-2">Automatic First-Stay Enrollment</h3>
+                    <p class="text-xs text-gray-600 leading-relaxed">
+                        Book any room (or register on this page) and your email is automatically registered in the Hot Beds Club, and your complimentary first year begins.
+                    </p>
+                </div>
+
+                <!-- Step 3 -->
+                <div class="bg-gray-50 rounded-2xl p-6 border border-gray-200/80">
+                    <div class="flex items-center justify-between mb-4">
+                        <span class="w-10 h-10 rounded-xl bg-slate-900 text-white font-black text-sm flex items-center justify-center">03</span>
+                        <span class="text-[10px] font-extrabold uppercase tracking-widest text-blue-700 bg-blue-50 px-2.5 py-1 rounded-full">Manage Stays</span>
+                    </div>
+                    <h3 class="text-lg font-black text-brand-text mb-2">Manage Stays &amp; Receipts Easily</h3>
+                    <p class="text-xs text-gray-600 leading-relaxed">
+                        Use your email and booking reference anytime on our <a href="manage-booking.html" class="underline font-bold text-brand-text">Manage My Booking</a> portal to access your hotel voucher and itemized receipt.
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============================================================= -->
+        <!-- 4. FEATURED COAST-TO-COAST CANADIAN STAYS                     -->
+        <!-- ============================================================= -->
+        <section id="featured-stays" class="hidden">
+            <div class="flex flex-col md:flex-row justify-between items-start md:items-end mb-6 border-b border-gray-200 pb-4 gap-4">
+                <div>
+                    <span class="text-[10px] font-extrabold uppercase tracking-widest text-brand-red block mb-1">Coast-to-Coast</span>
+                    <h2 class="text-2xl sm:text-3xl font-black text-brand-text uppercase tracking-tight">Featured Coast-to-Coast Stays</h2>
+                    <p class="text-gray-500 text-xs sm:text-sm font-medium mt-0.5">Canadian properties with upfront pricing.</p>
+                </div>
+                <a href="results.html" class="text-xs font-extrabold text-brand-red hover:underline uppercase tracking-widest shrink-0">
+                    View All Stays in Results &rarr;
+                </a>
+            </div>
+
+            <!-- 4 Clean Standard Hotel Cards -->
+            <div id="featured-stays-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                <!-- Populated dynamically by JS with province parameters -->
+            </div>
+        </section>
+
+        <!-- ============================================================= -->
+        <!-- 5. CLEAN FAQ SECTION (STRICTLY FACTUAL)                       -->
+        <!-- ============================================================= -->
+        <section id="club-faq" class="bg-white rounded-3xl border border-gray-200 p-6 sm:p-8 shadow-soft">
+            <div class="mb-6">
+                <span class="text-[10px] font-extrabold uppercase tracking-widest text-brand-red block mb-1">Clear Answers</span>
+                <h3 class="text-xl sm:text-2xl font-black text-brand-text uppercase tracking-tight">Frequently Asked Questions</h3>
+            </div>
+
+            <div class="divide-y divide-gray-200">
+                
+                <!-- FAQ 1 -->
+                <div class="py-4">
+                    <button type="button" onclick="window.toggleFaq(0)" class="w-full flex justify-between items-center text-left font-extrabold text-sm sm:text-base text-brand-text hover:text-brand-red transition">
+                        <span>1. How do I join the Hot Beds Club?</span>
+                        <span id="faq-icon-0" class="text-brand-red font-black text-lg ml-4">&minus;</span>
+                    </button>
+                    <div id="faq-body-0" class="mt-2.5 text-xs sm:text-sm text-gray-600 leading-relaxed">
+                        You are automatically enrolled on your first reservation, or you can activate your complimentary member profile for $0.00 right on this page.
+                    </div>
+                </div>
+
+                <!-- FAQ 2 -->
+                <div class="py-4">
+                    <button type="button" onclick="window.toggleFaq(1)" class="w-full flex justify-between items-center text-left font-extrabold text-sm sm:text-base text-brand-text hover:text-brand-red transition">
+                        <span>2. Are there any hidden fees or unexpected charges?</span>
+                        <span id="faq-icon-1" class="text-brand-red font-black text-lg ml-4">+</span>
+                    </button>
+                    <div id="faq-body-1" class="hidden mt-2.5 text-xs sm:text-sm text-gray-600 leading-relaxed">
+                        No. Hotbeds.ca displays upfront CAD pricing. Taxes and any property fees are shown in the itemized breakdown before you pay.
+                    </div>
+                </div>
+
+                <!-- FAQ 3 -->
+                <div class="py-4">
+                    <button type="button" onclick="window.toggleFaq(2)" class="w-full flex justify-between items-center text-left font-extrabold text-sm sm:text-base text-brand-text hover:text-brand-red transition">
+                        <span>3. How do I view my reservation?</span>
+                        <span id="faq-icon-2" class="text-brand-red font-black text-lg ml-4">+</span>
+                    </button>
+                    <div id="faq-body-2" class="hidden mt-2.5 text-xs sm:text-sm text-gray-600 leading-relaxed">
+                        Visit our <a href="manage-booking.html" class="underline font-bold text-brand-text">Manage My Booking</a> portal and enter your booking reference and guest email address to view your stay and download your receipt.
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ================================================================= -->
+    <!-- 7. STANDARD 4-COLUMN FOOTER -->
+    <!-- ================================================================= -->
+    <footer class="bg-white border-t border-gray-200 pt-12 pb-8 mt-auto">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-8 mb-10">
+                <div>
+                    <img src="LOGO.png" alt="Hotbeds" class="h-8 mb-3 object-contain" onerror="this.onerror=null; this.outerHTML='<span class=\'font-extrabold text-xl text-brand-text uppercase\'>Hot<span class=\'text-brand-red\'>beds</span>.ca</span>'">
+                    <p class="text-xs text-gray-500 leading-relaxed mb-3">
+                        Canadian hotel reservation platform with transparent CAD pricing, automatic Hot Beds Club enrollment, and city stays across Canada.
+                    </p>
+                    <a href="manage-booking.html" class="text-xs font-extrabold text-brand-red hover:underline">Manage Existing Booking &rarr;</a>
+                </div>
+                <div>
+                    <h5 class="text-xs font-extrabold uppercase tracking-widest text-brand-text mb-3">Major Canadian Hubs</h5>
+                    <ul class="space-y-2 text-xs text-gray-500 font-medium">
+                        <li><a href="city.html?city=Hamilton" class="hover:text-brand-red">Hamilton &amp; Burlington, ON</a></li>
+                        <li><a href="city.html?city=Toronto" class="hover:text-brand-red">Downtown Toronto, ON</a></li>
+                        <li><a href="city.html?city=Vancouver" class="hover:text-brand-red">Vancouver &amp; Whistler, BC</a></li>
+                        <li><a href="city.html?city=Calgary" class="hover:text-brand-red">Calgary &amp; Banff, AB</a></li>
+                        <li><a href="city.html?city=Montreal" class="hover:text-brand-red">Montreal &amp; Quebec City, QC</a></li>
+                        <li><a href="cities.html" class="text-brand-text font-bold hover:text-brand-red">View All Canadian Cities &rarr;</a></li>
+                    </ul>
+                </div>
+                <div>
+                    <h5 class="text-xs font-extrabold uppercase tracking-widest text-brand-text mb-3">Programs &amp; B2B</h5>
+                    <ul class="space-y-2 text-xs text-gray-500 font-medium">
+                        <li><a href="club.html" class="text-brand-red font-bold hover:underline">Hot Beds Club</a></li>
+                        <li><a href="corporate.html" class="hover:text-brand-red">Corporate &amp; Group Desk (5+ Rooms)</a></li>
+                        <li><a href="partners.html" class="hover:text-brand-red">Local Partner Network</a></li>
+                        <li><a href="manage-booking.html" class="hover:text-brand-red">Manage Booking</a></li>
+                    </ul>
+                </div>
+                <div>
+                    <h5 class="text-xs font-extrabold uppercase tracking-widest text-brand-text mb-3">Legal &amp; Privacy</h5>
+                    <ul class="space-y-2 text-xs text-gray-500 font-medium">
+                        <li><a href="legal.html#privacy" class="hover:text-brand-red">Privacy &amp; Cookie Policy (PIPEDA)</a></li>
+                        <li><a href="legal.html#terms" class="hover:text-brand-red">Reservation Terms &amp; Conditions</a></li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="border-t border-gray-100 pt-6 flex flex-col sm:flex-row justify-between items-center gap-4 text-[11px] text-gray-400 font-medium">
+                <p>&copy; 2026 Hotbeds Inc. All rights reserved.</p>
+            </div>
+        </div>
+    </footer>
+
+    <!-- ================================================================= -->
+    <!-- CLUB ENROLLMENT & FEATURED STAYS -->
+    <!-- ================================================================= -->
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+
+            // --- 1. NATIONWIDE CITY GUIDE PILLS (navigation only) ---
+            const NATIONWIDE_CITIES = [
+                { slug: 'Toronto', label: 'Toronto, ON', prov: 'ON' },
+                { slug: 'Hamilton', label: 'Hamilton, ON', prov: 'ON' },
+                { slug: 'Burlington', label: 'Burlington, ON', prov: 'ON' },
+                { slug: 'Niagara-Falls', label: 'Niagara Falls, ON', prov: 'ON' },
+                { slug: 'Vancouver', label: 'Vancouver, BC', prov: 'BC' },
+                { slug: 'Victoria', label: 'Victoria, BC', prov: 'BC' },
+                { slug: 'Calgary', label: 'Calgary, AB', prov: 'AB' },
+                { slug: 'Banff', label: 'Banff, AB', prov: 'AB' },
+                { slug: 'Montreal', label: 'Montreal, QC', prov: 'QC' },
+                { slug: 'Halifax', label: 'Halifax, NS', prov: 'AT' }
+            ];
+
+            const regionSelect = document.getElementById('region-select');
+            let activeRegion = 'ON';
+            regionSelect.value = activeRegion;
+
+            function renderCityGuidePills(region) {
+                const container = document.getElementById('city-pills-container');
+                if (!container) return;
+                container.innerHTML = '';
+
+                const filtered = region === 'ALL'
+                    ? NATIONWIDE_CITIES
+                    : NATIONWIDE_CITIES.filter(c => c.prov === region);
+
+                filtered.forEach(city => {
+                    const a = document.createElement('a');
+                    a.href = `city.html?city=${encodeURIComponent(city.slug)}`;
+                    a.className = 'px-3 py-1 rounded-full bg-white border border-gray-200 text-xs font-semibold text-gray-700 hover:text-brand-red hover:border-brand-red hover:bg-red-50 transition-all whitespace-nowrap shadow-sm';
+                    a.textContent = city.label;
+                    container.appendChild(a);
+                });
+            }
+
+            renderCityGuidePills(activeRegion);
+
+            regionSelect.addEventListener('change', (e) => {
+                activeRegion = e.target.value;
+                renderCityGuidePills(activeRegion);
+                renderFeaturedGrid();
+            });
+
+            // Supabase Client (Hotbeds Project)
+            const SUPABASE_URL = 'https://bickbvwnkuvmnqgopfve.supabase.co';
+            const SUPABASE_ANON_KEY = 'sb_publishable_QVEXdZjEih8_39RGK7jVSw_jlhLWQOT';
+            const supabaseClient = window.supabase
+                ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+                : null;
+
+            // --- 2. MEMBER ENROLLMENT (server-side; no stored session) ---
+            const stateAForm = document.getElementById('state-a-form');
+            const stateBWallet = document.getElementById('state-b-wallet');
+            const clubSignupForm = document.getElementById('club-signup-form');
+            const signupError = document.getElementById('club-signup-error');
+            let enrolledMember = null;
+
+            function showForm(prefill) {
+                if (prefill) {
+                    document.getElementById('form-fullname').value = prefill.full_name || '';
+                    document.getElementById('form-email').value = prefill.email || '';
+                    document.getElementById('form-phone').value = prefill.phone || '';
+                    document.getElementById('form-address').value = prefill.address || '';
+                    document.getElementById('form-city').value = prefill.city || '';
+                    document.getElementById('form-region').value = prefill.region || 'ON';
+                    document.getElementById('form-referral').value = prefill.referral || '';
+                }
+                signupError.classList.add('hidden');
+                stateBWallet.classList.add('hidden');
+                stateAForm.classList.remove('hidden');
+            }
+
+            function showWallet(member) {
+                document.getElementById('wallet-name-val').textContent = member.name || '';
+                document.getElementById('wallet-email-val').textContent = member.email || '';
+                stateAForm.classList.add('hidden');
+                stateBWallet.classList.remove('hidden');
+            }
+
+            async function enrollMember(payload) {
+                if (!supabaseClient) return null;
+                const { data, error } = await supabaseClient.from('member_leads').insert([{ full_name: payload.full_name, email: payload.email, phone: payload.phone, city_interest: payload.city, brand_source: 'Hotbeds', signup_funnel: 'club', metadata: { address: payload.address, region: payload.region, referral: payload.referral }, created_at: new Date().toISOString() }]).select();
+                if (error || !data || !data.length) return null;
+                return { name: data[0].full_name, email: data[0].email };
+            }
+
+            clubSignupForm.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const payload = {
+                    full_name: document.getElementById('form-fullname').value.trim(),
+                    email: document.getElementById('form-email').value.trim(),
+                    phone: document.getElementById('form-phone').value.trim(),
+                    address: document.getElementById('form-address').value.trim(),
+                    city: document.getElementById('form-city').value.trim(),
+                    region: document.getElementById('form-region').value,
+                    referral: document.getElementById('form-referral').value.trim()
+                };
+                if (!payload.full_name || !payload.email || !payload.phone || !payload.address || !payload.city) return;
+                const submitBtn = clubSignupForm.querySelector('button[type="submit"]');
+                submitBtn.disabled = true;
+                submitBtn.classList.add('opacity-50');
+                signupError.classList.add('hidden');
+                try {
+                    const member = await enrollMember(payload);
+                    if (!member) {
+                        signupError.textContent = 'We could not activate your member profile right now. Please try again.';
+                        signupError.classList.remove('hidden');
+                        return;
+                    }
+                    enrolledMember = { ...payload, name: member.name || payload.full_name, email: member.email || payload.email };
+                    showWallet(enrolledMember);
+                } catch (err) {
+                    signupError.textContent = 'We could not activate your member profile right now. Please try again.';
+                    signupError.classList.remove('hidden');
+                } finally {
+                    submitBtn.disabled = false;
+                    submitBtn.classList.remove('opacity-50');
+                }
+            });
+
+            window.resetMemberForm = function() {
+                showForm(enrolledMember);
+            };
+
+            // --- 3. FEATURED STAYS (API-driven; hidden until the backend returns data) ---
+            // Card prices are display-only. hotel.html re-fetches live rates, so a
+            // card price is never used for booking.
+            let featuredStays = null;
+            const featuredSection = document.getElementById('featured-stays');
+
+            function renderFeaturedGrid() {
+                const grid = document.getElementById('featured-stays-grid');
+                if (!grid || !featuredStays || !featuredStays.length) return;
+                grid.innerHTML = '';
+                const sorted = [...featuredStays].sort((a, b) => {
+                    if (activeRegion !== 'ALL') {
+                        if (a.prov === activeRegion && b.prov !== activeRegion) return -1;
+                        if (a.prov !== activeRegion && b.prov === activeRegion) return 1;
+                    }
+                    return 0;
+                });
+                sorted.forEach(hotel => {
+                    const card = document.createElement('div');
+                    card.className = 'bg-white rounded-2xl border border-gray-200 overflow-hidden shadow-soft hover:shadow-soft-xl transition-all duration-300 flex flex-col justify-between group';
+                    const ratingBadge = hotel.rating ? `<span class="absolute top-3 right-3 bg-white/95 text-brand-text text-xs font-black px-2 py-1 rounded shadow">★ ${hotel.rating}</span>` : '';
+                    const badge = hotel.badge ? `<span class="absolute top-3 left-3 bg-slate-900/90 text-white text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded">${hotel.badge}</span>` : '';
+                    const priceBlock = isFinite(Number(hotel.price)) ? `<div class="bg-gray-50 rounded-xl p-3 border border-gray-200/80 mb-3 flex justify-between items-baseline"><span class="text-[10px] font-bold uppercase text-gray-500">Nightly Rate</span><span class="text-xl font-black text-brand-text">$${Number(hotel.price).toFixed(0)} <span class="text-[10px] font-normal text-gray-500">CAD/nt</span></span></div>` : '';
+                    const imgTag = hotel.image ? `<img src="${hotel.image}" alt="${hotel.name}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">` : '';
+                    card.innerHTML = `
+                        <div>
+                            <div class="relative h-48 overflow-hidden bg-gray-900">
+                                ${imgTag}
+                                <div class="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-transparent to-transparent"></div>
+                                ${badge}
+                                ${ratingBadge}
+                            </div>
+                            <div class="p-5">
+                                <div class="text-[10px] font-extrabold uppercase tracking-wider text-brand-red mb-1">${hotel.city_label || ''}</div>
+                                <h3 class="text-base font-black text-brand-text leading-snug mb-3">${hotel.name}</h3>
+                                ${priceBlock}
+                            </div>
+                        </div>
+                        <div class="px-5 pb-5 pt-1">
+                            <a href="hotel.html?id=${encodeURIComponent(hotel.hotel_id)}" class="w-full block text-center bg-brand-red hover:bg-brand-redDark text-white font-black text-xs uppercase tracking-widest py-3.5 px-4 rounded-xl transition shadow-sm">
+                                View Stay &rarr;
+                            </a>
+                        </div>
+                    `;
+                    grid.appendChild(card);
+                });
+            }
+
+            (async () => {
+                try {
+                    const res = await fetch('/api/featured');
+                    if (!res.ok) return;
+                    const j = await res.json();
+                    if (j && Array.isArray(j.data) && j.data.length) {
+                        featuredStays = j.data;
+                        renderFeaturedGrid();
+                        featuredSection.classList.remove('hidden');
+                    }
+                } catch (e) {
+                    // Featured section stays hidden; nothing invented.
+                }
+            })();
+
+            // --- 4. FAQ ACCORDION CONTROLLER ---
+            window.toggleFaq = function(idx) {
+                const body = document.getElementById(`faq-body-${idx}`);
+                const icon = document.getElementById(`faq-icon-${idx}`);
+                if (!body || !icon) return;
+
+                const isHidden = body.classList.contains('hidden');
+                if (isHidden) {
+                    body.classList.remove('hidden');
+                    icon.innerHTML = '&minus;';
+                } else {
+                    body.classList.add('hidden');
+                    icon.innerHTML = '+';
+                }
+            };
+
+        });
+    </script>
+</body>
+</html>

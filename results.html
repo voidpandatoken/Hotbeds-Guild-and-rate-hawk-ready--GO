@@ -1,0 +1,2282 @@
+
+<!DOCTYPE html>
+<!--
+  RATEHAWK-READY VERSION — built 2026-11-13 from the mockup (edited/results.html, untouched).
+  Backend contract this page expects (no backend exists yet):
+    GET  /api/search?destination&checkin&checkout&adults&children&child_age[]&residency
+         -> { search_hash, data: [ { id, name, address, city, citySlug, region, corridor, stars,
+              score, reviews, price, taxes_not_included:[{name,amount}], tax_note,
+              free_cancellation_before, cancellation_note, hasEcoFee, ecoFeePerNight,
+              roomsLeft, badge, vibe[], amenities[], amenityLabels[], image, fallbackImage } ] }
+    POST /api/prebook-search {search_hash, hotel_id} -> { prebook_hash, price, currency } | error
+    Supabase table waitlist {email,list,created_at} -> insert via @supabase/supabase-js@2
+  Until the backend exists, searches show the honest unavailable state. Nothing
+  on this page invents inventory, prices, ratings, taxes, or cancellation terms.
+-->
+
+<html lang="en" class="scroll-smooth">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Hotbeds.ca — Coast-to-Coast Search Results & Canadian Stays</title>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+    <script>
+
+        tailwind.config = {
+
+            theme: {
+
+                extend: {
+
+                    colors: {
+
+                        brand: {
+
+                            red: '#e63946',
+
+                            redDark: '#c92a37',
+
+                            light: '#f8fafc',
+
+                            white: '#ffffff',
+
+                            text: '#0f172a',
+
+                            muted: '#64748b'
+
+                        }
+
+                    },
+
+                    fontFamily: {
+
+                        sans: ['Inter', 'Segoe UI', 'Roboto', 'sans-serif'],
+
+                    },
+
+                    boxShadow: {
+
+                        'soft': '0 4px 20px rgba(0, 0, 0, 0.05)',
+
+                        'soft-lg': '0 10px 30px rgba(0, 0, 0, 0.09)',
+
+                        'soft-xl': '0 20px 40px rgba(0, 0, 0, 0.14)',
+
+                    }
+
+                }
+
+            }
+
+        }
+
+        // Global Mobile Menu Controller (Guaranteed instant response on mobile tap)
+
+        window.toggleMobileMenu = function(forceClose = false) {
+
+            const menu = document.getElementById('mobile-menu');
+
+            const openIcon = document.getElementById('menu-icon-open');
+
+            const closeIcon = document.getElementById('menu-icon-close');
+
+            const btn = document.getElementById('mobile-menu-btn');
+
+            if (!menu) return;
+
+            const isHidden = menu.classList.contains('hidden');
+
+            if (forceClose || !isHidden) {
+
+
+                if (openIcon) openIcon.classList.remove('hidden');
+
+                if (closeIcon) closeIcon.classList.add('hidden');
+
+                if (btn) btn.setAttribute('aria-expanded', 'false');
+
+            } else {
+
+                menu.classList.remove('hidden');
+
+                if (openIcon) openIcon.classList.add('hidden');
+
+                if (closeIcon) closeIcon.classList.remove('hidden');
+
+                if (btn) btn.setAttribute('aria-expanded', 'true');
+
+            }
+
+        };
+
+    </script>
+
+    
+
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+
+    
+
+    <style>
+
+        body { 
+
+            font-family: 'Inter', sans-serif; 
+
+            background-color: #f8fafc;
+
+            overflow-x: hidden;
+
+        }
+
+        
+
+
+        .hide-scrollbar::-webkit-scrollbar { display: none; }
+
+        .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        input[type=range]::-webkit-slider-thumb {
+
+            -webkit-appearance: none;
+
+            height: 20px;
+
+            width: 20px;
+
+            border-radius: 50%;
+
+            background: #e63946;
+
+            cursor: pointer;
+
+            margin-top: -6px;
+
+            box-shadow: 0 2px 6px rgba(0,0,0,0.25);
+
+        }
+
+        input[type=range]::-webkit-slider-runnable-track {
+
+            width: 100%;
+
+            height: 8px;
+
+            cursor: pointer;
+
+            background: #e2e8f0;
+
+            border-radius: 4px;
+
+        }
+
+        @keyframes pulse-dot {
+
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(230, 57, 70, 0.7); }
+
+            70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(230, 57, 70, 0); }
+
+            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(230, 57, 70, 0); }
+
+        }
+
+        .fomo-dot {
+
+            animation: pulse-dot 2s infinite;
+
+        }
+
+    </style>
+
+</head>
+
+<body class="text-brand-text flex flex-col min-h-screen">
+
+    <!-- STICKY UNIFIED HEADER (ZERO MOBILE BLEEDING OR OVERLAP) -->
+
+    <header class="sticky top-0 w-full z-50 flex flex-col bg-white border-b border-gray-200 shadow-sm">
+
+        
+
+        <!-- 1. Top Utility Bar & Nationwide Region + Global Currency Selector -->
+
+        <div class="bg-slate-900 text-white py-1.5 px-3 sm:px-6">
+
+            <div class="max-w-7xl mx-auto flex justify-between items-center gap-2 text-[10px] sm:text-[11px]">
+
+                <a href="club.html" class="flex items-center gap-1.5 font-medium text-gray-200 hover:text-white transition min-w-0">
+
+                    <span class="w-2 h-2 rounded-full bg-brand-red animate-pulse shrink-0"></span>
+
+                    <span id="top-bar-club-text" class="truncate">
+
+                        <strong>HOT BEDS CLUB:</strong> Automatic enrollment on your first stay &rarr;
+
+                    </span>
+
+                </a>
+
+                <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+
+                    <div class="flex items-center gap-1 bg-white/10 px-2 py-0.5 rounded-full border border-white/15">
+
+                        <span class="text-brand-red text-[10px]">📍</span>
+
+                        <label for="region-select" class="sr-only">Select Region</label>
+
+                        <select id="region-select" class="bg-transparent text-white font-bold text-[10px] sm:text-[11px] focus:outline-none cursor-pointer pr-1">
+
+                            <option value="ALL" class="text-slate-900 font-bold">All Canada</option>
+
+                            <option value="ON" class="text-slate-900 font-bold" selected>Ontario (ON)</option>
+
+                            <option value="BC" class="text-slate-900 font-bold">British Columbia (BC)</option>
+
+                            <option value="AB" class="text-slate-900 font-bold">Alberta (AB)</option>
+
+                            <option value="QC" class="text-slate-900 font-bold">Quebec (QC)</option>
+
+                            <option value="PR" class="text-slate-900 font-bold">Prairies (MB/SK)</option>
+
+                            <option value="AT" class="text-slate-900 font-bold">Atlantic (NS/NB/NL)</option>
+
+                        </select>
+
+                    </div>
+
+                    <!-- Global Currency Changer -->
+
+                    <div class="flex items-center gap-1 bg-white/10 px-2.5 py-0.5 rounded-full border border-white/15">
+
+                        <label for="currency-select" class="sr-only">Select Currency</label>
+
+                        <select id="currency-select" class="bg-transparent text-white font-bold text-[10px] sm:text-[11px] focus:outline-none cursor-pointer">
+
+                            <option value="CAD" class="text-slate-900 font-bold" selected>CAD $</option>
+
+                            <option value="USD" class="text-slate-900 font-bold">USD $</option>
+
+                            <option value="EUR" class="text-slate-900 font-bold">EUR €</option>
+
+                            <option value="GBP" class="text-slate-900 font-bold">GBP £</option>
+
+                        </select>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <!-- 2. Main Navigation Bar -->
+
+        <div class="max-w-7xl mx-auto w-full px-3 sm:px-6 lg:px-8 relative bg-white">
+
+            <div class="flex justify-between items-center h-16 sm:h-20 gap-2">
+
+                
+
+                <!-- Brand Logo -->
+
+                <div class="flex-shrink-0 flex items-center">
+
+                    <a href="index.html" class="flex items-center gap-2.5 group focus:outline-none">
+
+                        <img src="LOGO.png" alt="Hotbeds.ca" class="h-9 sm:h-12 md:h-14 w-auto object-contain" onerror="this.onerror=null; this.style.display='none'; document.getElementById('header-logo-fallback').classList.remove('hidden'); document.getElementById('header-logo-fallback').classList.add('flex');">
+
+                        <div id="header-logo-fallback" class="hidden items-center gap-2">
+
+                            <span class="w-9 h-9 rounded-xl bg-brand-red text-white font-black text-lg flex items-center justify-center shadow-sm">H</span>
+
+                            <span class="font-black text-2xl sm:text-3xl tracking-tighter text-brand-text uppercase">Hot<span class="text-brand-red">beds</span><span class="text-xs font-bold text-gray-400 lowercase">.ca</span></span>
+
+                        </div>
+
+                    </a>
+
+                </div>
+
+                
+
+                <!-- Desktop Navigation Links -->
+
+                <nav class="hidden lg:flex items-center space-x-7">
+
+                    <a href="cities.html" class="text-brand-text hover:text-brand-red font-bold transition-colors uppercase text-[11px] tracking-widest">Cities</a>
+
+                    <a href="results.html" class="text-brand-red font-extrabold uppercase text-[11px] tracking-widest border-b-2 border-brand-red pb-1">Search Stays</a>
+
+                    <a href="corporate.html" class="text-brand-text hover:text-brand-red font-bold transition-colors uppercase text-[11px] tracking-widest">Corporate Desk</a>
+
+                    <a href="partners.html" class="text-brand-text hover:text-brand-red font-bold transition-colors uppercase text-[11px] tracking-widest">Partner Network</a>
+
+                    <a href="manage-booking.html" class="text-brand-text hover:text-brand-red font-bold transition-colors uppercase text-[11px] tracking-widest">My Booking</a>
+
+                </nav>
+
+                
+
+                <!-- Right CTA: Hot Beds Club Pill + Mobile Menu Button -->
+
+                <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+
+                    <div class="hidden sm:flex items-center">
+
+                        <a href="manage-booking.html" id="user-avatar-badge" class="w-9 h-9 rounded-full bg-gray-100 hover:bg-gray-200 border border-gray-200 flex items-center justify-center text-brand-text font-black text-xs shadow-sm transition" title="View My Booking & Points">
+
+                            G.
+
+                        </a>
+
+                    </div>
+
+                    
+
+<a href="club.html" id="header-club-btn" class="group flex items-center gap-2 bg-brand-text hover:bg-black text-white p-1 pr-3 sm:pr-4 rounded-full shadow-sm border border-gray-800 transition-all">
+        <div class="w-7 h-7 sm:w-8 sm:h-8 bg-brand-red rounded-full flex items-center justify-center shadow-inner group-hover:scale-105 transition-transform shrink-0">
+            <span class="w-2 h-2 rounded-full bg-white fomo-dot"></span>
+        </div>
+        <div class="flex flex-col justify-center text-left">
+            <span id="header-club-title" class="text-[9px] sm:text-[10px] font-extrabold uppercase tracking-wider text-white leading-none">Hot Beds Club</span>
+            <span class="text-[8px] sm:text-[9px] font-bold text-gray-300 uppercase tracking-wider mt-0.5">
+                JOIN FREE
+            </span>
+        </div>
+    </a>
+                    <!-- High-Target Mobile Hamburger Toggle Button -->
+
+                    <button type="button" id="mobile-menu-btn" onclick="window.toggleMobileMenu()" aria-label="Toggle Navigation Menu" aria-expanded="false" class="lg:hidden w-10 h-10 rounded-xl bg-gray-100 hover:bg-gray-200 border border-gray-200 flex items-center justify-center text-brand-text hover:text-brand-red focus:outline-none transition shrink-0">
+
+                        <svg id="menu-icon-open" class="w-6 h-6 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M4 6h16M4 12h16M4 18h16"></path></svg>
+
+                        <svg id="menu-icon-close" class="w-6 h-6 pointer-events-none hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M6 18L18 6M6 6l12 12"></path></svg>
+
+                    </button>
+
+                </div>
+
+            </div>
+
+            <!-- Mobile Dropdown Navigation Drawer -->
+
+            <div id="mobile-menu" class="hidden lg:hidden absolute top-full left-0 right-0 w-full bg-white border-b-2 border-gray-200 shadow-2xl z-50 flex flex-col divide-y divide-gray-100">
+
+                <a href="index.html" onclick="window.toggleMobileMenu(true)" class="px-5 py-3.5 text-brand-text font-extrabold hover:bg-gray-50 uppercase tracking-widest text-xs flex justify-between items-center">
+
+                    <span>Home &amp; Flash Deals</span>
+
+                    <span class="text-gray-400">&rarr;</span>
+
+                </a>
+
+                <a href="cities.html" onclick="window.toggleMobileMenu(true)" class="px-5 py-3.5 text-brand-text font-extrabold hover:bg-gray-50 uppercase tracking-widest text-xs flex justify-between items-center">
+
+                    <span>Canadian Cities Directory</span>
+
+                    <span class="text-gray-400">&rarr;</span>
+
+                </a>
+
+                <a href="corporate.html" onclick="window.toggleMobileMenu(true)" class="px-5 py-3.5 text-brand-text font-extrabold hover:bg-gray-50 uppercase tracking-widest text-xs flex justify-between items-center">
+
+                    <span>Corporate &amp; Group Blocks (5+ Rooms)</span>
+
+                    <span class="text-gray-400">&rarr;</span>
+
+                </a>
+
+                <a href="partners.html" onclick="window.toggleMobileMenu(true)" class="px-5 py-3.5 text-brand-text font-extrabold hover:bg-gray-50 uppercase tracking-widest text-xs flex justify-between items-center">
+
+                    <span>Zero-Fee Partner Network</span>
+
+                    <span class="text-emerald-600 font-black text-[10px]">$0 Listing</span>
+
+                </a>
+
+                <a href="manage-booking.html" onclick="window.toggleMobileMenu(true)" class="px-5 py-3.5 text-brand-text font-extrabold hover:bg-gray-50 uppercase tracking-widest text-xs flex justify-between items-center">
+
+                    <span>Manage My Booking &amp; Points</span>
+
+                    <span class="text-gray-400">&rarr;</span>
+
+                </a>
+
+                <a href="club.html" onclick="window.toggleMobileMenu(true)" class="px-5 py-4 bg-slate-900 text-white font-black uppercase tracking-widest text-xs flex justify-between items-center">
+
+                    <span>★ Hot Beds Club</span>
+
+                    <span class="text-brand-red">&rarr;</span>
+
+                </a>
+
+            </div>
+
+        </div>
+
+        <!-- 3. Quick-Select Nationwide City Pills Bar -->
+
+        <div class="bg-gray-50 border-t border-gray-100 py-2">
+
+            <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+
+                <div class="flex gap-2 overflow-x-auto hide-scrollbar items-center">
+
+                    <span class="text-[10px] font-extrabold text-gray-400 uppercase tracking-widest mr-1 hidden sm:inline whitespace-nowrap">
+
+                        Quick Filter City:
+
+                    </span>
+
+                    <div id="city-pills-container" class="flex gap-1.5 sm:gap-2 items-center"></div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </header>
+
+    <!-- INLINE SEARCH MODIFIER BAR -->
+
+    <section class="bg-slate-900 text-white border-b border-gray-800 py-4 px-4 shadow-md">
+
+        <div class="max-w-7xl mx-auto">
+
+            <form id="modify-search-form" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
+
+                
+
+                <!-- Destination Input + Datalist -->
+
+                <div class="lg:col-span-4">
+
+                    <div class="flex justify-between items-center mb-1">
+
+                        <label for="mod-destination" class="text-[10px] font-extrabold text-gray-400 uppercase tracking-widest">Destination or City</label>
+
+                        <button type="button" id="clear-dest-btn" class="text-[10px] font-bold text-red-400 hover:underline">Show All Cities</button>
+
+                    </div>
+
+                    <div class="relative">
+
+                        <input type="text" id="mod-destination" list="results-cities-list" placeholder="All Canadian Cities (e.g. Hamilton, Vancouver, Calgary)" class="w-full bg-gray-800 border border-gray-700 focus:border-brand-red rounded-xl p-3 pl-9 text-xs sm:text-sm font-bold text-white outline-none transition">
+
+                        <svg class="w-4 h-4 text-brand-red absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path></svg>
+
+                    </div>
+
+                    <datalist id="results-cities-list">
+
+                        <option value="Hamilton, ON"></option>
+
+                        <option value="Burlington, ON"></option>
+
+                        <option value="Oakville, ON"></option>
+
+                        <option value="Mississauga, ON"></option>
+
+                        <option value="Toronto, ON"></option>
+
+                        <option value="Niagara Falls, ON"></option>
+
+                        <option value="Ottawa, ON"></option>
+
+                        <option value="Vancouver, BC"></option>
+
+                        <option value="Victoria, BC"></option>
+
+                        <option value="Whistler, BC"></option>
+
+                        <option value="Kelowna, BC"></option>
+
+                        <option value="Calgary, AB"></option>
+
+                        <option value="Banff, AB"></option>
+
+                        <option value="Edmonton, AB"></option>
+
+                        <option value="Montreal, QC"></option>
+
+                        <option value="Quebec City, QC"></option>
+
+                        <option value="Winnipeg, MB"></option>
+
+                        <option value="Saskatoon, SK"></option>
+
+                        <option value="Halifax, NS"></option>
+
+                    </datalist>
+
+                </div>
+
+                <!-- Check-in Date -->
+
+                <div class="lg:col-span-2">
+
+                    <label for="mod-checkin" class="text-[10px] font-extrabold text-gray-400 uppercase tracking-widest block mb-1">Check-in</label>
+
+                    <input type="date" id="mod-checkin" class="w-full bg-gray-800 border border-gray-700 focus:border-brand-red rounded-xl p-3 text-xs font-bold text-white outline-none">
+
+                </div>
+
+                <!-- Check-out Date + Night Badge -->
+
+                <div class="lg:col-span-2">
+
+                    <div class="flex justify-between items-center mb-1">
+
+                        <label for="mod-checkout" class="text-[10px] font-extrabold text-gray-400 uppercase tracking-widest">Check-out</label>
+
+                        <span id="mod-nights-badge" class="text-[9px] font-extrabold uppercase bg-brand-red text-white px-2 py-0.5 rounded-full">1 Night</span>
+
+                    </div>
+
+                    <input type="date" id="mod-checkout" class="w-full bg-gray-800 border border-gray-700 focus:border-brand-red rounded-xl p-3 text-xs font-bold text-white outline-none">
+
+                </div>
+
+                <!-- Guests -->
+
+                <div class="lg:col-span-2">
+
+                    <label for="mod-guests" class="text-[10px] font-extrabold text-gray-400 uppercase tracking-widest block mb-1">Guests</label>
+
+                    <select id="mod-guests" class="w-full bg-gray-800 border border-gray-700 focus:border-brand-red rounded-xl p-3 text-xs font-bold text-white outline-none">
+
+                        <option value="1">1 Adult (1 Rm)</option>
+
+                        <option value="2" selected>2 Adults (1 Rm)</option>
+
+                        <option value="3">3 Adults (1 Rm)</option>
+
+                        <option value="4">4+ Guests / Group</option>
+
+                    </select>
+
+                </div>
+
+                <!-- Update Search Button -->
+
+                <div class="lg:col-span-2">
+
+                    <button type="submit" class="w-full bg-brand-red hover:bg-brand-redDark text-white font-extrabold p-3 rounded-xl text-xs uppercase tracking-widest shadow-md transition flex items-center justify-center gap-1.5">
+
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+
+                        <span>Update Stays</span>
+
+                    </button>
+
+                <!-- Residency & Children (required by the ETG/RateHawk search API) -->
+
+                <div class="lg:col-span-12 grid grid-cols-1 sm:grid-cols-2 gap-3">
+
+                    <div>
+
+                        <label for="mod-residency" class="text-[10px] font-extrabold text-gray-400 uppercase tracking-widest block mb-1">Passport Country</label>
+
+                        <select id="mod-residency" class="w-full bg-gray-800 border border-gray-700 focus:border-brand-red rounded-xl p-3 text-xs font-bold text-white outline-none">
+
+                            <option value="CA" selected>Canada</option>
+
+                            <option value="US">United States</option>
+
+                            <option value="GB">United Kingdom</option>
+
+                            <option value="AU">Australia</option>
+
+                            <option value="OTHER">Other</option>
+
+                        </select>
+
+                    </div>
+
+                    <div>
+
+                        <label for="mod-children" class="text-[10px] font-extrabold text-gray-400 uppercase tracking-widest block mb-1">Children (0–17)</label>
+
+                        <select id="mod-children" class="w-full bg-gray-800 border border-gray-700 focus:border-brand-red rounded-xl p-3 text-xs font-bold text-white outline-none">
+
+                            <option value="0" selected>0 children</option>
+
+                            <option value="1">1 child</option>
+
+                            <option value="2">2 children</option>
+
+                            <option value="3">3 children</option>
+
+                            <option value="4">4 children</option>
+
+                        </select>
+
+                    </div>
+
+                </div>
+
+                <div id="mod-child-ages" class="hidden lg:col-span-12 grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
+
+                <p id="mod-search-error" class="hidden lg:col-span-12 text-[11px] font-bold text-red-400"></p>
+
+                </div>
+
+            </form>
+
+        </div>
+
+    </section>
+
+    <!-- NATIONWIDE PROVINCE TABS + UNITED STATES COMING SOON BAR -->
+
+    <div class="bg-white border-b border-gray-200 py-2.5 px-4 shadow-sm">
+
+        <div class="max-w-7xl mx-auto flex items-center gap-2 overflow-x-auto hide-scrollbar">
+
+            <span class="text-[10px] font-extrabold uppercase tracking-widest text-gray-400 shrink-0 mr-1">Province:</span>
+
+            <button type="button" data-prov="ALL" class="prov-tab px-3.5 py-1.5 rounded-xl text-xs font-extrabold bg-brand-text text-white transition whitespace-nowrap">
+
+                🇨🇦 All Canada
+
+            </button>
+
+            <button type="button" data-prov="ON" class="prov-tab px-3.5 py-1.5 rounded-xl text-xs font-bold bg-gray-100 text-gray-700 hover:bg-gray-200 transition whitespace-nowrap">
+
+                Ontario (ON)
+
+            </button>
+
+            <button type="button" data-prov="BC" class="prov-tab px-3.5 py-1.5 rounded-xl text-xs font-bold bg-gray-100 text-gray-700 hover:bg-gray-200 transition whitespace-nowrap">
+
+                British Columbia (BC)
+
+            </button>
+
+            <button type="button" data-prov="AB" class="prov-tab px-3.5 py-1.5 rounded-xl text-xs font-bold bg-gray-100 text-gray-700 hover:bg-gray-200 transition whitespace-nowrap">
+
+                Alberta (AB)
+
+            </button>
+
+            <button type="button" data-prov="QC" class="prov-tab px-3.5 py-1.5 rounded-xl text-xs font-bold bg-gray-100 text-gray-700 hover:bg-gray-200 transition whitespace-nowrap">
+
+                Quebec (QC)
+
+            </button>
+
+            <button type="button" data-prov="PR" class="prov-tab px-3.5 py-1.5 rounded-xl text-xs font-bold bg-gray-100 text-gray-700 hover:bg-gray-200 transition whitespace-nowrap">
+
+                Prairies (MB/SK)
+
+            </button>
+
+            <button type="button" data-prov="AT" class="prov-tab px-3.5 py-1.5 rounded-xl text-xs font-bold bg-gray-100 text-gray-700 hover:bg-gray-200 transition whitespace-nowrap">
+
+                Atlantic (NS/NL)
+
+            </button>
+
+            <button type="button" data-prov="US" class="prov-tab px-3.5 py-1.5 rounded-xl text-xs font-extrabold bg-red-50 text-brand-red border border-red-200 hover:bg-red-100 transition whitespace-nowrap flex items-center gap-1.5">
+
+                <span>🇺🇸 United States</span>
+
+                <span class="bg-brand-red text-white text-[8px] px-1.5 py-0.5 rounded uppercase">Coming Soon</span>
+
+            </button>
+
+        </div>
+
+    </div>
+
+    <!-- MAIN SEARCH RESULTS WORKSPACE -->
+
+    <main class="flex-grow w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+
+        
+
+        <div class="flex flex-col lg:flex-row gap-8 items-start">
+
+            
+
+            <!-- LEFT SIDEBAR: DESTINATION INTELLIGENCE & LOCAL FILTERS (NO SIDEBAR TIMER) -->
+
+            <aside id="filters-sidebar" class="w-full lg:w-1/4 shrink-0 hidden lg:block space-y-5 sticky top-[110px]">
+
+                
+
+                <!-- 1. Destination Intelligence Card -->
+
+                <div class="bg-slate-900 text-white rounded-2xl p-4 border border-gray-800 shadow-soft">
+
+                    <span class="text-[10px] font-extrabold uppercase tracking-widest text-brand-red block mb-1">Destination Intelligence</span>
+
+                    <h3 class="text-sm font-black text-white mb-1.5">Canadian Corridors</h3>
+
+                    <p class="text-[11px] text-gray-300 leading-relaxed mb-3">
+
+                        Live rates from our booking partners, shown upfront. Prices refresh on every search.
+
+                    </p>
+
+                    <a id="sidebar-city-guide-link" href="city.html?city=Hamilton" class="block w-full text-center bg-white/10 hover:bg-white/15 border border-white/15 text-white text-[10px] font-extrabold uppercase tracking-widest py-2 rounded-xl transition">
+
+                        Explore City Guide &amp; Landmarks &rarr;
+
+                    </a>
+
+                </div>
+
+                <!-- 2. Main Filter Controls Box (100% Client-Side Controlled Over RateHawk JSON) -->
+
+                <div class="bg-white p-5 rounded-2xl border border-gray-200/90 shadow-soft space-y-6">
+
+                    <div class="flex justify-between items-center border-b border-gray-100 pb-3">
+
+                        <h2 class="text-sm font-black text-brand-text uppercase tracking-wider">Filter Properties</h2>
+
+                        <button type="button" id="reset-filters-btn" class="text-[11px] font-bold text-brand-red hover:underline uppercase">Reset All</button>
+
+                    </div>
+
+                    <!-- Property Name Search -->
+
+                    <div>
+
+                        <label for="hotel-name-search" class="block text-[10px] font-extrabold text-gray-400 uppercase tracking-widest mb-1.5">Property or City Name</label>
+
+                        <input type="text" id="hotel-name-search" placeholder="e.g. hotel name..." class="w-full p-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs font-semibold focus:outline-none focus:border-brand-red">
+
+                    </div>
+
+                    <!-- Price Range Slider -->
+
+                    <div class="border-t border-gray-100 pt-5">
+
+                        <div class="flex justify-between items-center mb-2">
+
+                            <label for="price-slider" class="text-[10px] font-extrabold text-gray-400 uppercase tracking-widest">Max Nightly Budget</label>
+
+                            <span id="price-slider-label" class="text-xs font-black text-brand-red">$400+ CAD</span>
+
+                        </div>
+
+                        <input type="range" id="price-slider" min="120" max="400" step="10" value="400" class="w-full">
+
+                        <div class="flex justify-between text-[10px] text-gray-400 font-bold mt-1.5">
+
+                            <span>$120</span>
+
+                            <span>$250</span>
+
+                            <span>$400+</span>
+
+                        </div>
+
+                    </div>
+
+                    <!-- Star Class & Guest Rating Filters -->
+
+                    <div class="border-t border-gray-100 pt-5">
+
+                        <label class="block text-[10px] font-extrabold text-gray-400 uppercase tracking-widest mb-2.5">Star Rating &amp; Guest Score</label>
+
+                        <div class="space-y-2 text-xs font-semibold text-gray-700">
+
+                            <label class="flex items-center justify-between cursor-pointer hover:text-brand-red">
+
+                                <span class="flex items-center gap-2">
+
+                                    <input type="checkbox" value="5" class="star-filter-cb w-4 h-4 accent-brand-red rounded">
+
+                                    <span>5 Stars (★★★★★)</span>
+
+                                </span>
+
+                                <span class="text-[10px] text-gray-400 font-bold">Luxury</span>
+
+                            </label>
+
+                            <label class="flex items-center justify-between cursor-pointer hover:text-brand-red">
+
+                                <span class="flex items-center gap-2">
+
+                                    <input type="checkbox" value="4" class="star-filter-cb w-4 h-4 accent-brand-red rounded">
+
+                                    <span>4 Stars (★★★★)</span>
+
+                                </span>
+
+                                <span class="text-[10px] text-gray-400 font-bold">Executive</span>
+
+                            </label>
+
+                            <label class="flex items-center justify-between cursor-pointer hover:text-brand-red pt-1">
+
+                                <span class="flex items-center gap-2">
+
+                                    <input type="checkbox" id="score-46-cb" class="w-4 h-4 accent-brand-red rounded">
+
+                                    <span>4.6+ Exceptional Score</span>
+
+                                </span>
+
+                                <span class="text-[10px] text-green-600 font-bold">Top Rated</span>
+
+                            </label>
+
+                        </div>
+
+                    </div>
+
+                    <!-- Popular Amenities & Policies -->
+
+                    <div class="border-t border-gray-100 pt-5">
+
+                        <label class="block text-[10px] font-extrabold text-gray-400 uppercase tracking-widest mb-2.5">Amenities &amp; Perks</label>
+
+                        <div class="space-y-2 text-xs font-semibold text-gray-700">
+
+                            <label class="flex items-center gap-2 cursor-pointer hover:text-brand-red">
+
+                                <input type="checkbox" value="Pool" class="amenity-filter-cb w-4 h-4 accent-brand-red rounded">
+
+                                <span>Indoor / Heated Pool</span>
+
+                            </label>
+
+                            <label class="flex items-center gap-2 cursor-pointer hover:text-brand-red">
+
+                                <input type="checkbox" value="Dining" class="amenity-filter-cb w-4 h-4 accent-brand-red rounded">
+
+                                <span>On-Site Restaurant / Bar</span>
+
+                            </label>
+
+                            <label class="flex items-center gap-2 cursor-pointer hover:text-brand-red">
+
+                                <input type="checkbox" value="Spa" class="amenity-filter-cb w-4 h-4 accent-brand-red rounded">
+
+                                <span>Spa / Hot Tub Wellness</span>
+
+                            </label>
+
+                            <label class="flex items-center gap-2 cursor-pointer hover:text-brand-red">
+
+                                <input type="checkbox" value="Parking" class="amenity-filter-cb w-4 h-4 accent-brand-red rounded">
+
+                                <span>On-Site Parking Available</span>
+
+                            </label>
+
+                            <label class="flex items-center gap-2 cursor-pointer hover:text-brand-red">
+
+                                <input type="checkbox" value="Fitness" class="amenity-filter-cb w-4 h-4 accent-brand-red rounded">
+
+                                <span>24h Fitness Center</span>
+
+                            </label>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+            </aside>
+
+            <!-- RIGHT COLUMN: HEADER, QUICK CHIPS, SORT & RESULTS FEED -->
+
+            <div class="w-full lg:w-3/4 flex flex-col">
+
+                
+
+                <!-- Results Header, City Guide Button & Sort Dropdown -->
+
+                <div class="bg-white p-4 sm:p-5 rounded-2xl border border-gray-200/90 shadow-soft mb-4">
+
+                    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 pb-4 border-b border-gray-100">
+
+                        <div>
+
+                            <div class="flex flex-wrap items-center gap-2 mb-1">
+
+                                <span class="w-2 h-2 rounded-full bg-green-500 animate-ping"></span>
+
+                                <span id="results-region-tag" class="text-[10px] font-extrabold uppercase tracking-widest text-brand-red">Canadian Hotel Search</span>
+
+                                <span class="text-gray-300">•</span>
+
+                                <a id="header-city-guide-btn" href="city.html?city=Hamilton" class="text-[10px] font-extrabold uppercase tracking-wider text-brand-text hover:text-brand-red underline">
+
+                                    View City Guide &rarr;
+
+                                </a>
+
+                            </div>
+
+                            <h1 id="results-title" class="text-xl sm:text-2xl font-black text-brand-text tracking-tight">Searching Available Stays...</h1>
+
+                            <p id="results-subtitle" class="text-xs text-gray-500 font-semibold mt-0.5">
+
+                                Upfront rates • Automatic Hot Beds Club enrollment
+
+                            </p>
+
+                        </div>
+
+                        <div class="flex items-center gap-2 w-full sm:w-auto justify-between sm:justify-end">
+
+                            <!-- Mobile Filter Toggle Button -->
+
+                            <button type="button" id="mobile-filter-toggle" class="lg:hidden inline-flex items-center gap-1.5 bg-gray-100 hover:bg-gray-200 text-brand-text text-xs font-extrabold uppercase tracking-wider px-3.5 py-2.5 rounded-xl">
+
+                                <svg class="w-4 h-4 text-brand-red" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"></path></svg>
+
+                                <span>Filters</span>
+
+                            </button>
+
+                            <!-- Sort Controller -->
+
+                            <div class="flex items-center gap-2">
+
+                                <span class="text-[11px] font-bold text-gray-400 uppercase tracking-wider hidden sm:inline">Sort:</span>
+
+                                <select id="sort-select" class="bg-gray-50 border border-gray-200 rounded-xl p-2.5 text-xs font-extrabold text-brand-text focus:outline-none focus:border-brand-red">
+
+                                    <option value="recommended">Recommended</option>
+
+                                    <option value="price-low">Price: Low to High</option>
+
+                                    <option value="price-high">Price: High to Low</option>
+
+                                    <option value="rating">Top Guest Score (4.5+)</option>
+
+                                </select>
+
+                            </div>
+
+                        </div>
+
+                    </div>
+
+                    <!-- 1-Click Quick-Filter Pill Bar -->
+
+                    <div class="pt-3 flex items-center gap-2 overflow-x-auto hide-scrollbar">
+
+                        <span class="text-[10px] font-extrabold uppercase tracking-widest text-gray-400 shrink-0 mr-1">Quick Filter:</span>
+
+                        <button type="button" data-chip="all" class="quick-chip px-3 py-1.5 rounded-xl text-xs font-extrabold bg-brand-text text-white transition whitespace-nowrap">All Properties</button>
+
+                        <button type="button" data-chip="under200" class="quick-chip px-3 py-1.5 rounded-xl text-xs font-bold bg-gray-100 text-gray-600 hover:bg-gray-200 transition whitespace-nowrap">Under $200/nt</button>
+
+                        <button type="button" data-chip="pool" class="quick-chip px-3 py-1.5 rounded-xl text-xs font-bold bg-gray-100 text-gray-600 hover:bg-gray-200 transition whitespace-nowrap">🏊 Indoor / Heated Pool</button>
+
+                        <button type="button" data-chip="luxury" class="quick-chip px-3 py-1.5 rounded-xl text-xs font-bold bg-gray-100 text-gray-600 hover:bg-gray-200 transition whitespace-nowrap">★ 5-Star &amp; Luxury</button>
+
+                        <button type="button" data-chip="business" class="quick-chip px-3 py-1.5 rounded-xl text-xs font-bold bg-gray-100 text-gray-600 hover:bg-gray-200 transition whitespace-nowrap">💼 Business &amp; Transit</button>
+
+                    </div>
+
+                </div>
+
+                <!-- UNITED STATES COMING SOON PANEL (Shown when US Tab is selected) -->
+
+                <div id="us-results-panel" class="hidden bg-slate-900 text-white rounded-3xl p-6 sm:p-8 border border-gray-800 shadow-soft-xl mb-6 space-y-6">
+
+                    <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border-b border-gray-800 pb-5">
+
+                        <div>
+
+                            <span class="inline-block bg-brand-red text-white text-[10px] font-black uppercase tracking-widest px-3 py-1 rounded-full mb-2">
+
+                                🇺🇸 United States Expansion • Coming Soon
+
+                            </span>
+
+                            <h2 class="text-2xl font-black tracking-tight">U.S. Hotel Blocks Launching Soon</h2>
+
+                            <p class="text-xs text-gray-300 mt-1 max-w-xl">
+
+                                Contracted rates in New York, Miami, Las Vegas, Chicago, and Los Angeles are being finalized. Join the notification list for the U.S. launch.
+
+                            </p>
+
+                        </div>
+
+                        <form id="us-results-waitlist" class="w-full md:w-80 flex gap-2">
+
+                            <input type="email" required placeholder="Your email address" class="flex-grow bg-gray-800 border border-gray-700 rounded-xl px-3.5 py-2.5 text-xs font-semibold text-white focus:outline-none focus:border-brand-red">
+
+                            <button type="submit" id="us-results-btn" class="bg-brand-red hover:bg-brand-redDark text-white font-black text-xs uppercase tracking-wider px-4 py-2.5 rounded-xl shrink-0">
+
+                                Notify Me
+
+                            </button>
+
+                        </form>
+
+                    </div>
+
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs font-bold">
+
+                        <div class="bg-white/5 border border-white/10 p-3.5 rounded-xl">🗽 New York City, NY</div>
+
+                        <div class="bg-white/5 border border-white/10 p-3.5 rounded-xl">🌴 Miami &amp; Orlando, FL</div>
+
+                        <div class="bg-white/5 border border-white/10 p-3.5 rounded-xl">🎰 Las Vegas, NV</div>
+
+                        <div class="bg-white/5 border border-white/10 p-3.5 rounded-xl">🌆 Chicago, IL</div>
+
+                    </div>
+
+                </div>
+
+                <!-- DYNAMIC HOTEL CARDS CONTAINER -->
+
+                <div id="search-notice" class="hidden bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold px-4 py-3 rounded-xl mb-5"></div>
+
+                <div id="results-list" class="flex flex-col gap-5"></div>
+
+            </div>
+
+            
+
+        </div>
+
+    </main>
+
+    <!-- 4-COLUMN ALBERTA CPA & PIPEDA COMPLIANT OTA FOOTER -->
+
+    <footer class="bg-white border-t border-gray-200 pt-12 pb-8 mt-auto">
+
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-8 mb-10">
+
+                <div>
+
+                    <img src="LOGO.png" alt="Hotbeds" class="h-8 mb-3 object-contain" onerror="this.onerror=null; this.outerHTML='<span class=\'font-extrabold text-xl text-brand-text uppercase\'>Hot<span class=\'text-brand-red\'>beds</span>.ca</span>'">
+
+                    <p class="text-xs text-gray-500 leading-relaxed mb-3">
+
+                        Canadian hotel reservation platform delivering flash rates, Hot Beds Club rewards, and curated local partner perks across every major Canadian city.
+
+                    </p>
+
+                    <a href="manage-booking.html" class="text-xs font-extrabold text-brand-red hover:underline">Manage Existing Booking &rarr;</a>
+
+                </div>
+
+                <div>
+
+                    <h5 class="text-xs font-extrabold uppercase tracking-widest text-brand-text mb-3">Major Canadian Hubs</h5>
+
+                    <ul class="space-y-2 text-xs text-gray-500 font-medium">
+
+                        <li><a href="city.html?city=Hamilton" class="hover:text-brand-red">Hamilton &amp; Burlington, ON</a></li>
+
+                        <li><a href="city.html?city=Toronto" class="hover:text-brand-red">Downtown Toronto, ON</a></li>
+
+                        <li><a href="city.html?city=Vancouver" class="hover:text-brand-red">Vancouver &amp; Whistler, BC</a></li>
+
+                        <li><a href="city.html?city=Calgary" class="hover:text-brand-red">Calgary &amp; Banff, AB</a></li>
+
+                        <li><a href="city.html?city=Montreal" class="hover:text-brand-red">Montreal &amp; Quebec City, QC</a></li>
+
+                        <li><a href="cities.html" class="text-brand-text font-bold hover:text-brand-red">View All Canadian Cities &rarr;</a></li>
+
+                    </ul>
+
+                </div>
+
+                <div>
+
+                    <h5 class="text-xs font-extrabold uppercase tracking-widest text-brand-text mb-3">Programs &amp; B2B</h5>
+
+                    <ul class="space-y-2 text-xs text-gray-500 font-medium">
+
+                        <li><a href="club.html" class="text-brand-red font-bold hover:underline">Hot Beds Club</a></li>
+
+                        <li><a href="corporate.html" class="hover:text-brand-red">Corporate &amp; Group Desk (5+ Rooms)</a></li>
+
+                        <li><a href="partners.html" class="hover:text-brand-red">Zero-Fee Local Partner Network</a></li>
+
+                    </ul>
+
+                </div>
+
+                <div>
+
+                    <h5 class="text-xs font-extrabold uppercase tracking-widest text-brand-text mb-3">Legal &amp; Privacy</h5>
+
+                    <ul class="space-y-2 text-xs text-gray-500 font-medium">
+
+                        <li><a href="legal.html#privacy" class="hover:text-brand-red">Privacy &amp; Cookie Policy (PIPEDA)</a></li>
+
+                        <li><a href="legal.html#terms" class="hover:text-brand-red">Reservation Terms &amp; Conditions</a></li>
+
+                        <li><a href="legal.html#alberta-cpa" class="hover:text-brand-red">Alberta CPA Internet Sales Rules</a></li>
+
+                        <li><a href="legal.html#ontario-eco" class="hover:text-brand-red">Provincial Tax &amp; MAT Disclosure</a></li>
+
+                    </ul>
+
+                </div>
+
+            </div>
+
+            <div class="border-t border-gray-100 pt-6 flex flex-col sm:flex-row justify-between items-center gap-4 text-[11px] text-gray-400 font-medium">
+
+                <p>&copy; 2026 Hotbeds Inc. All rights reserved. Registered in Alberta, Canada.</p>
+
+                <p class="bg-gray-50 border border-gray-200 px-3 py-1 rounded text-gray-500 font-semibold text-center">
+
+                    Compliant with the Alberta Consumer Protection Act (Internet Sales Contract Regulation)
+
+                </p>
+
+            </div>
+
+        </div>
+
+    </footer>
+
+    <!-- MASTER SEARCH RESULTS ENGINE: NATIONWIDE CATALOG + ECO FEE HOTEL DETECTION -->
+
+    <script>
+
+        document.addEventListener('DOMContentLoaded', async () => {
+
+            // Global Currency Conversion Engine
+
+            const CURRENCY_RATES = {
+
+                CAD: { symbol: '$', code: 'CAD', rate: 1.00 },
+
+                USD: { symbol: 'US$', code: 'USD', rate: 0.73 },
+
+                EUR: { symbol: '€', code: 'EUR', rate: 0.68 },
+
+                GBP: { symbol: '£', code: 'GBP', rate: 0.58 }
+
+            };
+
+            const currencySelect = document.getElementById('currency-select');
+
+            let activeCurrency = localStorage.getItem('hotbeds_currency') || 'CAD';
+
+            if (currencySelect) {
+
+                currencySelect.value = activeCurrency;
+
+                currencySelect.addEventListener('change', (e) => {
+
+                    activeCurrency = e.target.value;
+
+                    localStorage.setItem('hotbeds_currency', activeCurrency);
+
+                    applyFiltersAndRender();
+
+                    updateHeaderScarcityTeaser();
+
+                });
+
+            }
+
+            function fmtPrice(cadAmount) {
+
+                const c = CURRENCY_RATES[activeCurrency] || CURRENCY_RATES.CAD;
+
+                return {
+
+                    val: Math.round(cadAmount * c.rate),
+
+                    exact: (cadAmount * c.rate).toFixed(2),
+
+                    symbol: c.symbol,
+
+                    code: c.code
+
+                };
+
+            }
+
+            // Mobile Filter Drawer & Session Check
+
+            const mobileFilterToggle = document.getElementById('mobile-filter-toggle');
+
+            const filtersSidebar = document.getElementById('filters-sidebar');
+
+            mobileFilterToggle.addEventListener('click', () => {
+
+                filtersSidebar.classList.toggle('hidden');
+
+            });
+
+            if (localStorage.getItem('hotbeds_club_member') === 'true' || localStorage.getItem('guild_member_active') === 'true') {
+
+                const memberName = localStorage.getItem('hotbeds_club_name') || localStorage.getItem('guild_member_name') || 'Member';
+
+
+                document.getElementById('user-avatar-badge').textContent = memberName.charAt(0).toUpperCase() + '.';
+
+                document.getElementById('top-bar-club-text').innerHTML = `<strong>✓ HOT BEDS CLUB ACTIVE:</strong> Welcome back, ${memberName} &rarr;`;
+
+            }
+
+            const urlParams = new URLSearchParams(window.location.search);
+
+            const modDestination = document.getElementById('mod-destination');
+
+            const modCheckin = document.getElementById('mod-checkin');
+
+            const modCheckout = document.getElementById('mod-checkout');
+
+            const modGuests = document.getElementById('mod-guests');
+
+            const modResidency = document.getElementById('mod-residency');
+
+            const modChildren = document.getElementById('mod-children');
+
+            const modChildAges = document.getElementById('mod-child-ages');
+
+            const modNightsBadge = document.getElementById('mod-nights-badge');
+
+            const regionSelect = document.getElementById('region-select');
+
+            const today = new Date();
+
+            const tomorrow = new Date();
+
+            tomorrow.setDate(today.getDate() + 1);
+
+            const fmt = (d) => d.toISOString().split('T')[0];
+
+            modCheckin.min = fmt(today);
+
+            modCheckout.min = fmt(tomorrow);
+
+            modDestination.value = urlParams.get('destination') || '';
+
+            modCheckin.value = urlParams.get('checkin') && urlParams.get('checkin') !== 'Not Selected' ? urlParams.get('checkin') : fmt(today);
+
+            modCheckout.value = urlParams.get('checkout') && urlParams.get('checkout') !== 'Not Selected' ? urlParams.get('checkout') : fmt(tomorrow);
+
+            modGuests.value = urlParams.get('guests') || '2';
+
+            modResidency.value = urlParams.get('residency') || 'CA';
+
+            modChildren.value = urlParams.get('children') || '0';
+
+            function renderModAgeSelects() {
+
+                const n = parseInt(modChildren.value, 10) || 0;
+
+                modChildAges.innerHTML = '';
+
+                if (!n) { modChildAges.classList.add('hidden'); return; }
+
+                modChildAges.classList.remove('hidden');
+
+                for (let i = 0; i < n; i++) {
+
+                    const wrap = document.createElement('div');
+
+                    const label = document.createElement('label');
+
+                    label.className = 'text-[10px] font-extrabold text-gray-400 uppercase tracking-widest block mb-1';
+
+                    label.textContent = 'Child ' + (i + 1) + ' age';
+
+                    const sel = document.createElement('select');
+
+                    sel.name = 'child_age[]';
+
+                    sel.className = 'w-full bg-gray-800 border border-gray-700 focus:border-brand-red rounded-xl p-3 text-xs font-bold text-white outline-none';
+
+                    for (let a = 0; a <= 17; a++) { const o = document.createElement('option'); o.value = a; o.textContent = a + (a === 1 ? ' year' : ' years'); sel.appendChild(o); }
+
+                    sel.value = '5';
+
+                    wrap.appendChild(label); wrap.appendChild(sel); modChildAges.appendChild(wrap);
+
+                }
+
+            }
+
+            modChildren.addEventListener('change', renderModAgeSelects);
+
+            renderModAgeSelects();
+
+            urlParams.getAll('child_age[]').forEach((age, i) => {
+
+                const sel = modChildAges.querySelectorAll('select')[i];
+
+                if (sel) sel.value = age;
+
+            });
+
+            function getNightCount() {
+
+                const d1 = new Date(modCheckin.value);
+
+                const d2 = new Date(modCheckout.value);
+
+                let diff = Math.round((d2 - d1) / (1000 * 60 * 60 * 24));
+
+                if (isNaN(diff) || diff <= 0) {
+
+                    const nextD = new Date(d1);
+
+                    nextD.setDate(nextD.getDate() + 1);
+
+                    modCheckout.value = fmt(nextD);
+
+                    diff = 1;
+
+                }
+
+                modNightsBadge.textContent = `${diff} ${diff === 1 ? 'Night' : 'Nights'}`;
+
+                return diff;
+
+            }
+
+            getNightCount();
+
+            const regionalPills = {
+
+                ALL: ['Toronto, ON', 'Vancouver, BC', 'Calgary, AB', 'Montreal, QC', 'Hamilton, ON', 'Banff, AB', 'Winnipeg, MB', 'Halifax, NS'],
+
+                ON: ['Hamilton, ON', 'Toronto, ON', 'Burlington, ON', 'Oakville, ON', 'Mississauga, ON', 'Niagara Falls, ON', 'Ottawa, ON'],
+
+                BC: ['Vancouver, BC', 'Whistler, BC', 'Victoria, BC', 'Kelowna, BC'],
+
+                AB: ['Calgary, AB', 'Banff, AB', 'Edmonton, AB', 'Canmore, AB'],
+
+                QC: ['Montreal, QC', 'Quebec City, QC'],
+
+                PR: ['Winnipeg, MB', 'Saskatoon, SK'],
+
+                AT: ['Halifax, NS']
+
+            };
+
+            let activeRegion = urlParams.get('prov') || localStorage.getItem('hotbeds_region') || 'ALL';
+
+            const destLower = modDestination.value.toLowerCase();
+
+            if (destLower.includes(', on') || destLower.includes('hamilton') || destLower.includes('toronto') || destLower.includes('burlington') || destLower.includes('niagara')) activeRegion = 'ON';
+
+            else if (destLower.includes(', bc') || destLower.includes('vancouver') || destLower.includes('whistler')) activeRegion = 'BC';
+
+            else if (destLower.includes(', ab') || destLower.includes('calgary') || destLower.includes('banff') || destLower.includes('edmonton')) activeRegion = 'AB';
+
+            else if (destLower.includes(', qc') || destLower.includes('montreal')) activeRegion = 'QC';
+
+            else if (destLower.includes(', mb') || destLower.includes('winnipeg')) activeRegion = 'PR';
+
+            else if (destLower.includes(', ns') || destLower.includes('halifax')) activeRegion = 'AT';
+
+            regionSelect.value = activeRegion === 'US' ? 'ALL' : activeRegion;
+
+            function syncProvinceTabUI(provCode) {
+
+                document.querySelectorAll('.prov-tab').forEach(t => {
+
+                    const p = t.getAttribute('data-prov');
+
+                    if (p === 'US') {
+
+                        t.className = p === provCode
+
+                            ? 'prov-tab px-3.5 py-1.5 rounded-xl text-xs font-extrabold bg-brand-red text-white transition whitespace-nowrap flex items-center gap-1.5'
+
+                            : 'prov-tab px-3.5 py-1.5 rounded-xl text-xs font-extrabold bg-red-50 text-brand-red border border-red-200 hover:bg-red-100 transition whitespace-nowrap flex items-center gap-1.5';
+
+                    } else {
+
+                        t.className = p === provCode
+
+                            ? 'prov-tab px-3.5 py-1.5 rounded-xl text-xs font-extrabold bg-brand-text text-white transition whitespace-nowrap'
+
+                            : 'prov-tab px-3.5 py-1.5 rounded-xl text-xs font-bold bg-gray-100 text-gray-700 hover:bg-gray-200 transition whitespace-nowrap';
+
+                    }
+
+                });
+
+            }
+
+            function renderGeoPills(region) {
+
+                const container = document.getElementById('city-pills-container');
+
+                container.innerHTML = '';
+
+                const list = regionalPills[region] || regionalPills['ALL'];
+
+                list.forEach(cityLabel => {
+
+                    const btn = document.createElement('button');
+
+                    btn.type = 'button';
+
+                    btn.className = 'px-3 py-1 rounded-full bg-white border border-gray-200 text-xs font-semibold text-gray-700 hover:text-brand-red hover:border-brand-red hover:bg-red-50 transition-all whitespace-nowrap shadow-sm';
+
+                    btn.textContent = cityLabel;
+
+                    btn.addEventListener('click', () => {
+
+                        modDestination.value = cityLabel;
+
+                        applyFiltersAndRender();
+
+                    });
+
+                    container.appendChild(btn);
+
+                });
+
+            }
+
+            syncProvinceTabUI(activeRegion);
+
+            renderGeoPills(activeRegion);
+
+            regionSelect.addEventListener('change', (e) => {
+
+                activeRegion = e.target.value;
+
+                localStorage.setItem('hotbeds_region', activeRegion);
+
+                modDestination.value = '';
+
+                syncProvinceTabUI(activeRegion);
+
+                renderGeoPills(activeRegion);
+
+                loadSearch();
+
+            });
+
+            document.querySelectorAll('.prov-tab').forEach(tab => {
+
+                tab.addEventListener('click', (e) => {
+
+                    const prov = e.currentTarget.getAttribute('data-prov');
+
+                    activeRegion = prov;
+
+                    if (prov !== 'US') {
+
+                        localStorage.setItem('hotbeds_region', prov);
+
+                        regionSelect.value = prov;
+
+                    }
+
+                    modDestination.value = '';
+
+                    syncProvinceTabUI(prov);
+
+                    renderGeoPills(prov === 'US' ? 'ALL' : prov);
+
+                    loadSearch();
+
+                });
+
+            });
+
+            document.getElementById('clear-dest-btn').addEventListener('click', () => {
+
+                modDestination.value = '';
+
+                activeRegion = 'ALL';
+
+                syncProvinceTabUI('ALL');
+
+                loadSearch();
+
+            });
+
+            // Live search: every search re-queries the backend. No local catalog, no fallback.
+            // Backend contract: GET /api/search (see header comment). A failed search shows
+            // the honest unavailable state — never invented hotels.
+            let baseDataset = [];
+
+            let currentSearchHash = null;
+
+            let searchFailed = false;
+
+            async function loadSearch() {
+
+                if (activeRegion === 'US') { applyFiltersAndRender(); return; }
+
+                searchFailed = false;
+
+                document.getElementById('search-notice').classList.add('hidden');
+
+                const params = new URLSearchParams({
+                    destination: modDestination.value || '',
+                    checkin: modCheckin.value,
+                    checkout: modCheckout.value,
+                    adults: modGuests.value,
+                    children: modChildren.value,
+                    residency: modResidency.value
+                });
+
+                document.querySelectorAll('#mod-child-ages select').forEach(s => params.append('child_age[]', s.value));
+
+                try {
+
+                    const response = await fetch(`/api/search?${params.toString()}`);
+
+                    if (!response.ok) throw new Error('search failed');
+
+                    const result = await response.json();
+
+                    currentSearchHash = result.search_hash || null;
+
+                    baseDataset = (Array.isArray(result.data) ? result.data : [])
+                        .map(mapSearchHotel)
+                        .filter(h => h.id && isFinite(h.price));
+
+                } catch (err) {
+
+                    searchFailed = true;
+
+                    baseDataset = [];
+
+                }
+
+                applyFiltersAndRender();
+
+            }
+
+            // Map one backend hotel record to card fields. NOTHING is invented here:
+            // a field the backend did not send stays empty and its UI element is hidden.
+            function mapSearchHotel(h) {
+
+                return {
+
+                    id: h.id,
+
+                    name: h.name,
+
+                    city: h.city || h.address || '',
+
+                    citySlug: h.citySlug || '',
+
+                    region: h.region || activeRegion,
+
+                    corridor: h.corridor || h.city || '',
+
+                    address: h.address || '',
+
+                    stars: h.stars || 0,
+
+                    score: (typeof h.score === 'number') ? h.score : null,
+
+                    reviews: (typeof h.reviews === 'number') ? h.reviews : null,
+
+                    price: parseFloat(h.price),
+
+                    taxesNotIncluded: Array.isArray(h.taxes_not_included) ? h.taxes_not_included : [],
+
+                    taxNote: h.tax_note || '',
+
+                    freeCancellationBefore: h.free_cancellation_before || null,
+
+                    cancellationNote: h.cancellation_note || '',
+
+                    hasEcoFee: !!h.hasEcoFee,
+
+                    ecoFeePerNight: parseFloat(h.ecoFeePerNight) || 0,
+
+                    roomsLeft: (typeof h.roomsLeft === 'number') ? h.roomsLeft : null,
+
+                    badge: h.badge || '',
+
+                    vibe: Array.isArray(h.vibe) ? h.vibe : [],
+
+                    amenities: Array.isArray(h.amenities) ? h.amenities : [],
+
+                    amenityLabels: Array.isArray(h.amenityLabels) ? h.amenityLabels : [],
+
+                    image: h.image || '',
+
+                    fallbackImage: h.fallbackImage || ''
+
+                };
+
+            }
+
+            // Guest/residency params shared by hotel-page links and checkout.
+            function searchGuestParams() {
+
+                const params = new URLSearchParams({
+                    guests: modGuests.value,
+                    children: modChildren.value,
+                    residency: modResidency.value
+                });
+
+                document.querySelectorAll('#mod-child-ages select').forEach(s => params.append('child_age[]', s.value));
+
+                return params.toString();
+
+            }
+
+            let activeQuickChip = 'all';
+
+            const resultsList = document.getElementById('results-list');
+
+            const usPanel = document.getElementById('us-results-panel');
+
+            const priceSlider = document.getElementById('price-slider');
+
+            const priceSliderLabel = document.getElementById('price-slider-label');
+
+            const hotelNameSearch = document.getElementById('hotel-name-search');
+
+            const sortSelect = document.getElementById('sort-select');
+
+            const score46Cb = document.getElementById('score-46-cb');
+
+            function applyFiltersAndRender() {
+
+                if (activeRegion === 'US') {
+
+                    usPanel.classList.remove('hidden');
+
+                    resultsList.innerHTML = '';
+
+                    document.getElementById('results-title').textContent = 'United States Expansion Preview';
+
+                    return;
+
+                } else {
+
+                    usPanel.classList.add('hidden');
+
+                }
+
+                const nights = getNightCount();
+
+                const destQuery = modDestination.value.trim().toLowerCase();
+
+                const nameQuery = hotelNameSearch.value.trim().toLowerCase();
+
+                const maxBudget = parseInt(priceSlider.value, 10);
+
+                const selectedStars = Array.from(document.querySelectorAll('.star-filter-cb:checked')).map(cb => parseInt(cb.value, 10));
+
+                const selectedAmenities = Array.from(document.querySelectorAll('.amenity-filter-cb:checked')).map(cb => cb.value);
+
+                const sliderConv = fmtPrice(maxBudget);
+
+                priceSliderLabel.textContent = maxBudget >= 400 ? `${sliderConv.symbol}${sliderConv.val}+ ${sliderConv.code}` : `${sliderConv.symbol}${sliderConv.val} ${sliderConv.code}`;
+
+                let filtered = baseDataset.filter(hotel => {
+
+                    if (destQuery) {
+
+                        const cleanCity = destQuery.split(',')[0].trim();
+
+                        return hotel.city.toLowerCase().includes(cleanCity) ||
+
+                               hotel.corridor.toLowerCase().includes(cleanCity) ||
+
+                               hotel.name.toLowerCase().includes(cleanCity);
+
+                    }
+
+                    if (activeRegion !== 'ALL') {
+
+                        return hotel.region === activeRegion;
+
+                    }
+
+                    return true;
+
+                });
+
+                filtered = filtered.filter(hotel => {
+
+                    if (nameQuery && !hotel.name.toLowerCase().includes(nameQuery) && !hotel.city.toLowerCase().includes(nameQuery)) return false;
+
+                    if (maxBudget < 400 && hotel.price > maxBudget) return false;
+
+                    if (selectedStars.length > 0 && !selectedStars.includes(hotel.stars)) return false;
+
+                    if (score46Cb.checked && hotel.score < 4.6) return false;
+
+                    if (selectedAmenities.length > 0 && !selectedAmenities.every(a => hotel.amenities.includes(a))) return false;
+
+                    if (activeQuickChip === 'under200' && hotel.price >= 200) return false;
+
+                    if (activeQuickChip === 'pool' && !hotel.amenities.includes('Pool')) return false;
+
+                    if (activeQuickChip === 'luxury' && hotel.stars < 5 && !hotel.vibe.includes('luxury')) return false;
+
+                    if (activeQuickChip === 'business' && !hotel.vibe.includes('business')) return false;
+
+                    return true;
+
+                });
+
+                const sortBy = sortSelect.value;
+
+                filtered.sort((a, b) => {
+
+                    if (sortBy === 'price-low') return a.price - b.price;
+
+                    if (sortBy === 'price-high') return b.price - a.price;
+
+                    if (sortBy === 'rating') return (b.score || 0) - (a.score || 0);
+
+                    if (activeRegion !== 'ALL') {
+
+                        if (a.region === activeRegion && b.region !== activeRegion) return -1;
+
+                        if (a.region !== activeRegion && b.region === activeRegion) return 1;
+
+                    }
+
+                    return 0;
+
+                });
+
+                const provinceNames = {
+
+                    ALL: 'Canada (Coast-to-Coast)',
+
+                    ON: 'Ontario Corridor',
+
+                    BC: 'British Columbia',
+
+                    AB: 'Alberta & Rockies',
+
+                    QC: 'Quebec',
+
+                    PR: 'Prairies (MB & SK)',
+
+                    AT: 'Atlantic Canada'
+
+                };
+
+                const displayLoc = modDestination.value ? modDestination.value : (provinceNames[activeRegion] || 'Canada');
+
+                const firstSlug = filtered[0] ? filtered[0].citySlug : '';
+
+                if (firstSlug) {
+
+                    document.getElementById('header-city-guide-btn').href = `city.html?city=${encodeURIComponent(firstSlug)}`;
+
+                    document.getElementById('header-city-guide-btn').textContent = `View ${firstSlug.replace('-', ' ')} City Guide →`;
+
+                    document.getElementById('sidebar-city-guide-link').href = `city.html?city=${encodeURIComponent(firstSlug)}`;
+
+                    document.getElementById('sidebar-city-guide-link').textContent = `Explore ${firstSlug.replace('-', ' ')} City Guide →`;
+
+                } else {
+
+                    document.getElementById('header-city-guide-btn').href = 'cities.html';
+
+                    document.getElementById('header-city-guide-btn').textContent = 'Browse All Cities →';
+
+                    document.getElementById('sidebar-city-guide-link').href = 'cities.html';
+
+                    document.getElementById('sidebar-city-guide-link').textContent = 'Explore City Guides →';
+
+                }
+
+                document.getElementById('results-title').textContent = searchFailed
+                    ? 'Search Unavailable — Try Again'
+                    : `${filtered.length} ${filtered.length === 1 ? 'Property' : 'Properties'} in ${displayLoc}`;
+
+                resultsList.innerHTML = '';
+
+                if (filtered.length === 0) {
+
+                    if (searchFailed) {
+
+                        resultsList.innerHTML = `
+
+                        <div class="bg-white p-10 rounded-2xl border border-gray-200 text-center shadow-soft">
+
+                            <h3 class="text-lg font-black text-brand-text mb-1">Live Search Is Unavailable Right Now</h3>
+
+                            <p class="text-xs text-gray-500 mb-4">We could not reach live hotel rates. No rooms are shown because none were verified. Please try again.</p>
+
+                            <button type="button" onclick="loadSearch()" class="bg-brand-red text-white font-extrabold text-xs uppercase tracking-widest px-5 py-3 rounded-xl">
+
+                                Try Again
+
+                            </button>
+
+                        </div>
+
+                    `;
+
+                        return;
+
+                    }
+
+                    resultsList.innerHTML = `
+
+                        <div class="bg-white p-10 rounded-2xl border border-gray-200 text-center shadow-soft">
+
+                            <h3 class="text-lg font-black text-brand-text mb-1">No Properties Match Those Exact Filters</h3>
+
+                            <p class="text-xs text-gray-500 mb-4">Try raising your max nightly budget slider or resetting your amenity checkboxes.</p>
+
+                            <button type="button" onclick="document.getElementById('reset-filters-btn').click()" class="bg-brand-red text-white font-extrabold text-xs uppercase tracking-widest px-5 py-3 rounded-xl">
+
+                                Reset All Filters
+
+                            </button>
+
+                        </div>
+
+                    `;
+
+                    return;
+
+                }
+
+                filtered.forEach((hotel, index) => {
+
+                    const nightlyConv = fmtPrice(hotel.price);
+
+                    const totalConv = fmtPrice(hotel.price * nights);
+
+
+                    const starStr = '★'.repeat(hotel.stars);
+
+                    const ratingWord = hotel.score === null ? '' : (hotel.score >= 4.7 ? 'Exceptional' : (hotel.score >= 4.5 ? 'Excellent' : 'Very Good'));
+
+                    const ratingBlockHtml = hotel.score === null ? '' : `
+                                    <div class="flex items-center gap-2 shrink-0">
+
+                                        <div class="text-right hidden sm:block">
+
+                                            <div class="text-[11px] font-extrabold text-brand-text uppercase">${ratingWord}</div>
+${hotel.reviews === null ? '' : `                                            <div class="text-[10px] text-gray-400 font-semibold">${hotel.reviews} reviews</div>
+`}
+                                        </div>
+
+                                        <div class="bg-brand-text text-white text-sm font-black px-2.5 py-1.5 rounded-xl shadow-sm">
+
+                                            ${hotel.score.toFixed(1)}
+
+                                        </div>
+
+                                    </div>`;
+
+                    const amenityPillsHtml = hotel.amenityLabels.map(lbl => `<span class="text-[10px] font-bold bg-gray-100 text-gray-600 px-2.5 py-1 rounded-lg">✓ ${lbl}</span>`).join('');
+
+                    // Eco fee badge ONLY on properties the backend flags as charging one.
+                    const ecoFeeBadgeHtml = hotel.hasEcoFee
+                        ? `<span class="text-[10px] font-extrabold uppercase tracking-wider bg-amber-50 text-amber-800 border border-amber-200 px-2 py-0.5 rounded-md">Eco Fee Hotel${hotel.ecoFeePerNight > 0 ? ` ($${hotel.ecoFeePerNight.toFixed(2)}/nt)` : ''}</span>`
+                        : '';
+
+                    // Taxes: shown ONLY from backend tax data. Nothing invented per province.
+                    const taxParts = hotel.taxesNotIncluded.map(t => {
+                        const c = fmtPrice(t.amount);
+                        return `${t.name} ${c.symbol}${c.val}`;
+                    });
+                    if (hotel.hasEcoFee && hotel.ecoFeePerNight > 0) taxParts.push(`$${hotel.ecoFeePerNight.toFixed(2)}/nt Eco Fee`);
+                    const taxFeeNote = taxParts.length ? 'Plus ' + taxParts.join(', ') + ' not included' : hotel.taxNote;
+
+                    const taxFeeLineHtml = taxFeeNote ? `<span class="text-[9px] font-semibold text-gray-400 block">${taxFeeNote}</span>` : '';
+
+                    // Cancellation: shown ONLY from the rate's backend cancellation data.
+                    const cancelLine = hotel.freeCancellationBefore
+                        ? `✓ Free cancellation before ${new Date(hotel.freeCancellationBefore).toLocaleString('en-CA', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`
+                        : hotel.cancellationNote;
+
+                    const cancelLineHtml = cancelLine ? `<div class="text-[11px] font-bold text-green-600 flex flex-wrap items-center gap-1"><span>${cancelLine}</span></div>` : '';
+
+                    const badgeHtml = hotel.badge ? `<span class="absolute top-3 left-3 bg-slate-900/90 backdrop-blur-sm text-white text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-1 rounded-md shadow">${hotel.badge}</span>` : '';
+
+                    const roomsLeftHtml = hotel.roomsLeft === null ? '' : `<span class="absolute bottom-3 left-3 bg-brand-red text-white text-[9px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded shadow">Only ${hotel.roomsLeft} left at this rate</span>`;
+
+                    const card = document.createElement('div');
+
+                    card.className = 'bg-white rounded-2xl border border-gray-200/90 overflow-hidden shadow-soft hover:shadow-soft-xl transition-all duration-300 flex flex-col md:flex-row group';
+
+                    card.innerHTML = `
+
+                        <!-- Left Image Column -->
+
+                        <div class="md:w-1/3 h-52 md:h-auto relative overflow-hidden bg-gray-100 shrink-0">
+
+                            <a href="hotel.html?id=${encodeURIComponent(hotel.id)}&checkin=${encodeURIComponent(modCheckin.value)}&checkout=${encodeURIComponent(modCheckout.value)}&${searchGuestParams()}">
+
+                                <img src="${hotel.image}" onerror="this.onerror=null; this.src='${hotel.fallbackImage}';" alt="${hotel.name}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
+
+                            </a>
+
+                            ${badgeHtml}
+
+                            ${roomsLeftHtml}
+
+                        </div>
+
+                        <!-- Center & Right Details Column -->
+
+                        <div class="p-5 sm:p-6 md:w-2/3 flex flex-col justify-between">
+
+                            <div>
+
+                                <div class="flex justify-between items-start gap-2 mb-1">
+
+                                    <div>
+
+                                        <div class="flex flex-wrap items-center gap-2 mb-1">
+
+                                            <span class="text-yellow-400 text-xs tracking-widest">${starStr}</span>
+
+                                            <a href="city.html?city=${encodeURIComponent(hotel.citySlug)}" class="text-[10px] font-extrabold text-brand-red hover:underline uppercase tracking-wider">${hotel.corridor}</a>
+
+                                            ${ecoFeeBadgeHtml}
+
+                                        </div>
+
+                                        <h3 class="text-lg sm:text-xl font-black text-brand-text leading-snug group-hover:text-brand-red transition-colors">
+
+                                            <a href="hotel.html?id=${encodeURIComponent(hotel.id)}&checkin=${encodeURIComponent(modCheckin.value)}&checkout=${encodeURIComponent(modCheckout.value)}&${searchGuestParams()}">${hotel.name}</a>
+
+                                        </h3>
+
+                                        <p class="text-xs font-medium text-gray-400 mt-0.5">${hotel.address}</p>
+
+                                    </div>
+
+                                    ${ratingBlockHtml}
+
+                                </div>
+
+                                <!-- Amenity Chips -->
+
+                                <div class="flex flex-wrap gap-1.5 my-3">
+
+                                    ${amenityPillsHtml}
+
+                                </div>
+
+                            </div>
+
+                            <!-- Bottom Pricing & Action Bar -->
+
+                            <div class="pt-4 border-t border-gray-100 mt-2 flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4">
+
+                                <div class="space-y-1">
+
+                                    ${cancelLineHtml}
+
+                                    
+                                </div>
+
+                                <div class="w-full sm:w-auto flex flex-col sm:items-end justify-between gap-2.5">
+
+                                    <div class="text-left sm:text-right">
+
+                                        <span class="text-[10px] font-extrabold text-gray-400 uppercase tracking-widest block">Nightly Rate</span>
+
+                                        <div class="text-2xl sm:text-3xl font-black text-brand-text tracking-tight">
+
+                                            ${nightlyConv.symbol}${nightlyConv.val} <span class="text-xs font-bold text-gray-400">${nightlyConv.code}</span>
+
+                                        </div>
+
+                                        <span class="text-[10px] font-bold text-gray-500 block">
+
+                                            ${nights} ${nights === 1 ? 'night' : 'nights'} room subtotal: <strong>${totalConv.symbol}${totalConv.exact} ${totalConv.code}</strong>
+
+                                        </span>
+
+                                        ${taxFeeLineHtml}
+
+                                    </div>
+
+                                    <div class="flex items-center gap-2 w-full sm:w-auto">
+
+                                        <a href="hotel.html?id=${encodeURIComponent(hotel.id)}&checkin=${encodeURIComponent(modCheckin.value)}&checkout=${encodeURIComponent(modCheckout.value)}&${searchGuestParams()}" class="flex-1 sm:flex-initial text-center bg-gray-100 hover:bg-gray-200 text-brand-text font-extrabold py-2.5 px-3.5 rounded-xl text-[11px] uppercase tracking-wider transition">
+
+                                            View Rooms
+
+                                        </a>
+
+                                        <button type="button" onclick="quickReserve('${hotel.id}')" class="flex-1 sm:flex-initial bg-brand-red hover:bg-brand-redDark text-white font-extrabold py-2.5 px-4 rounded-xl shadow-sm transition uppercase tracking-wider text-[11px]">
+
+                                            Reserve &rarr;
+
+                                        </button>
+
+                                    </div>
+
+                                </div>
+
+                            </div>
+
+                        </div>
+
+                    `;
+
+                    resultsList.appendChild(card);
+
+                    // Club callout banner after card #2
+
+                    if (index === 1) {
+
+                        const clubBanner = document.createElement('div');
+
+                        clubBanner.className = 'bg-slate-900 text-white rounded-2xl p-5 sm:p-6 border border-gray-800 shadow-soft flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4';
+
+                        clubBanner.innerHTML = `
+
+                            <div class="flex items-center gap-3.5">
+
+                                <div class="w-11 h-11 rounded-full bg-brand-red flex items-center justify-center font-black text-base shrink-0 shadow">★</div>
+
+                                <div>
+
+                                    <div class="flex flex-wrap items-center gap-2">
+
+                                        <span class="text-xs font-extrabold uppercase tracking-wider text-white">Hot Beds Club — Automatic Enrollment</span>
+
+                                        <span class="bg-green-500/20 text-green-400 border border-green-500/30 text-[9px] font-black uppercase px-2 py-0.5 rounded-full">Complimentary 1st Year</span>
+
+                                    </div>
+
+                                    <p class="text-xs text-gray-300 mt-1">
+
+                                        Your first reservation automatically enrolls you in the Hot Beds Club.
+
+                                    </p>
+
+                                </div>
+
+                            </div>
+
+                            <a href="club.html" class="w-full sm:w-auto text-center bg-white hover:bg-gray-100 text-brand-text font-extrabold text-xs uppercase tracking-widest px-5 py-3 rounded-xl shrink-0 transition">
+
+                                Learn More &rarr;
+
+                            </a>
+
+                        `;
+
+                        resultsList.appendChild(clubBanner);
+
+                    }
+
+                });
+
+            }
+
+            // Reserve runs the ETG prebook-from-search flow server-side, using the
+            // search hash returned by the last live search. No prebook, no checkout.
+            window.quickReserve = async function(hotelId) {
+
+                const fallbackUrl = `hotel.html?id=${encodeURIComponent(hotelId)}&checkin=${encodeURIComponent(modCheckin.value)}&checkout=${encodeURIComponent(modCheckout.value)}&${searchGuestParams()}`;
+
+                if (!currentSearchHash) { window.location.href = fallbackUrl; return; }
+
+                try {
+
+                    const res = await fetch('/api/prebook-search', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ search_hash: currentSearchHash, hotel_id: hotelId }) });
+
+                    if (!res.ok) throw new Error('prebook failed');
+
+                    const pre = await res.json();
+
+                    if (!pre || !pre.prebook_hash) throw new Error('prebook failed');
+
+                    window.location.href = `checkout.html?prebook=${encodeURIComponent(pre.prebook_hash)}&checkin=${encodeURIComponent(modCheckin.value)}&checkout=${encodeURIComponent(modCheckout.value)}&${searchGuestParams()}`;
+
+                } catch (e) {
+
+                    showSearchNotice('That rate is no longer available. Results refreshed below.');
+
+                    loadSearch();
+
+                }
+
+            };
+
+            function showSearchNotice(msg) {
+
+                const el = document.getElementById('search-notice');
+
+                el.textContent = msg;
+
+                el.classList.remove('hidden');
+
+            }
+
+            // Wire All Interactive Filter & Search Events
+
+            document.getElementById('modify-search-form').addEventListener('submit', (e) => {
+
+                e.preventDefault();
+
+                const errEl = document.getElementById('mod-search-error');
+
+                if (getNightCount() > 30) {
+
+                    errEl.textContent = 'Stays are limited to 30 nights per booking.';
+
+                    errEl.classList.remove('hidden');
+
+                    return;
+
+                }
+
+                errEl.classList.add('hidden');
+
+                loadSearch();
+
+            });
+
+            modCheckin.addEventListener('change', loadSearch);
+
+            modCheckout.addEventListener('change', loadSearch);
+
+            priceSlider.addEventListener('input', applyFiltersAndRender);
+
+            hotelNameSearch.addEventListener('input', applyFiltersAndRender);
+
+            sortSelect.addEventListener('change', applyFiltersAndRender);
+
+            score46Cb.addEventListener('change', applyFiltersAndRender);
+
+            document.querySelectorAll('.star-filter-cb, .amenity-filter-cb').forEach(cb => {
+
+                cb.addEventListener('change', applyFiltersAndRender);
+
+            });
+
+            document.querySelectorAll('.quick-chip').forEach(chip => {
+
+                chip.addEventListener('click', (e) => {
+
+                    document.querySelectorAll('.quick-chip').forEach(c => {
+
+                        c.className = 'quick-chip px-3 py-1.5 rounded-xl text-xs font-bold bg-gray-100 text-gray-600 hover:bg-gray-200 transition whitespace-nowrap';
+
+                    });
+
+                    e.currentTarget.className = 'quick-chip px-3 py-1.5 rounded-xl text-xs font-extrabold bg-brand-text text-white transition whitespace-nowrap';
+
+                    activeQuickChip = e.currentTarget.getAttribute('data-chip');
+
+                    applyFiltersAndRender();
+
+                });
+
+            });
+
+            document.getElementById('reset-filters-btn').addEventListener('click', () => {
+
+                modDestination.value = '';
+
+                hotelNameSearch.value = '';
+
+                priceSlider.value = 400;
+
+                score46Cb.checked = false;
+
+                activeRegion = 'ALL';
+
+                regionSelect.value = 'ALL';
+
+                syncProvinceTabUI('ALL');
+
+                renderGeoPills('ALL');
+
+                document.querySelectorAll('.star-filter-cb, .amenity-filter-cb').forEach(cb => cb.checked = false);
+
+                activeQuickChip = 'all';
+
+                document.querySelectorAll('.quick-chip').forEach((c, idx) => {
+
+                    c.className = idx === 0
+
+                        ? 'quick-chip px-3 py-1.5 rounded-xl text-xs font-extrabold bg-brand-text text-white transition whitespace-nowrap'
+
+                        : 'quick-chip px-3 py-1.5 rounded-xl text-xs font-bold bg-gray-100 text-gray-600 hover:bg-gray-200 transition whitespace-nowrap';
+
+                });
+
+                loadSearch();
+
+            });
+
+            // Supabase Client (Hotbeds Project)
+            const SUPABASE_URL = 'https://bickbvwnkuvmnqgopfve.supabase.co';
+            const SUPABASE_ANON_KEY = 'sb_publishable_QVEXdZjEih8_39RGK7jVSw_jlhLWQOT';
+            const supabaseClient = window.supabase
+                ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+                : null;
+
+            document.getElementById('us-results-waitlist').addEventListener('submit', async (e) => {
+
+                e.preventDefault();
+
+                const form = e.currentTarget;
+
+                const btn = document.getElementById('us-results-btn');
+
+                const email = form.querySelector('input[type="email"]').value.trim();
+
+                btn.disabled = true;
+
+                btn.textContent = 'Subscribing…';
+
+                try {
+
+                    if (!supabaseClient) throw new Error('Supabase client unavailable');
+                    const { error } = await supabaseClient
+                        .from('waitlist')
+                        .insert([{ email, list: 'us-launch', created_at: new Date().toISOString() }]);
+
+                    if (error) throw error;
+
+                    btn.textContent = '✓ Subscribed!';
+
+                    btn.classList.replace('bg-brand-red', 'bg-emerald-600');
+
+                } catch (err) {
+
+                    btn.disabled = false;
+
+                    btn.textContent = 'Try Again';
+
+                }
+
+            });
+
+            loadSearch();
+
+
+        });
+
+    </script>
+
+</body>
+
+</html>
