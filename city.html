@@ -12,7 +12,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Hotbeds.ca — Canadian City Guide, Highways & Amenities</title>
+    <title>Canadian City Hotel Guide | HotBeds.ca</title>
+    <meta name="description" content="Canadian city hotel guides covering monuments, highways, and upfront all-in CAD pricing. Coming March 20, 2027.">
+    <meta name="robots" content="index, follow">
+    <link rel="canonical" href="https://hotbeds.ca/cities.html">
+    <link rel="icon" href="/favicon.ico" sizes="any">
+    <link rel="shortcut icon" href="/favicon.ico">
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {
@@ -84,6 +89,60 @@
             animation: pulse-dot 2s infinite;
         }
     </style>
+<script>
+(function () {
+  const CITY_SEO = {
+    "Banff": { name: "Banff", desc: "Compare Banff hotel deals with our local travel guide covering monuments, Banff Avenue landmarks, and Trans-Canada Highway access. Coming March 20, 2027.", related: ["Calgary", "Whistler", "Edmonton"] },
+    "Burlington": { name: "Burlington", desc: "Explore Burlington hotel deals with our city guide covering waterfront monuments, QEW and Highway 403 corridors, and upfront CAD pricing. Coming March 20, 2027.", related: ["Hamilton", "Oakville", "Toronto"] },
+    "Calgary": { name: "Calgary", desc: "Find Calgary hotel deals alongside our city guide to Stampede landmarks, monuments, and Deerfoot Trail and Trans-Canada Highway routes. Coming March 20, 2027.", related: ["Banff", "Edmonton", "Saskatoon"] },
+    "Edmonton": { name: "Edmonton", desc: "Browse Edmonton hotel deals with our city guide to local monuments, river valley sights, and Highway 2 and Anthony Henday Drive access. Coming March 20, 2027.", related: ["Calgary", "Banff", "Saskatoon"] },
+    "Halifax": { name: "Halifax", desc: "Compare Halifax hotel deals with our coastal city guide covering Citadel monuments, waterfront routes, and Highway 102 access in CAD. Coming March 20, 2027.", related: ["Quebec-City", "Montreal", "Ottawa"] },
+    "Hamilton": { name: "Hamilton", desc: "Discover Hamilton hotel deals with our local guide to escarpment landmarks, historic monuments, and QEW and Highway 403 travel routes. Coming March 20, 2027.", related: ["Burlington", "Niagara-Falls", "Toronto"] },
+    "Kelowna": { name: "Kelowna", desc: "Find Kelowna hotel deals with our Okanagan city guide covering lakefront monuments, local attractions, and Highway 97 corridors. Coming March 20, 2027.", related: ["Vancouver", "Whistler", "Banff"] },
+    "Mississauga": { name: "Mississauga", desc: "Compare Mississauga hotel deals with our city guide covering local monuments, Square One stays, and Highway 401, 403, and QEW access. Coming March 20, 2027.", related: ["Toronto", "Oakville", "Burlington"] },
+    "Montreal": { name: "Montreal", desc: "Browse Montreal hotel deals with our city guide covering Old Montreal monuments, neighbourhood stays, and Highway 40 and 20 corridors. Coming March 20, 2027.", related: ["Quebec-City", "Ottawa", "Toronto"] },
+    "Niagara-Falls": { name: "Niagara Falls", desc: "Explore Niagara Falls hotel deals with our visitor guide to historic monuments, fallsview stays, and QEW and Highway 420 access. Coming March 20, 2027.", related: ["Hamilton", "Toronto", "Burlington"] },
+    "Oakville": { name: "Oakville", desc: "Find Oakville hotel deals with our city guide covering harbour monuments, lakefront neighbourhoods, and QEW and Highway 403 routes. Coming March 20, 2027.", related: ["Burlington", "Mississauga", "Toronto"] },
+    "Ottawa": { name: "Ottawa", desc: "Compare Ottawa hotel deals with our capital city guide to national monuments, Parliament Hill sights, and Highway 417 access in CAD. Coming March 20, 2027.", related: ["Montreal", "Toronto", "Quebec-City"] },
+    "Quebec-City": { name: "Quebec City", desc: "Discover Quebec City hotel deals with our travel guide to Old Quebec monuments, historic ramparts, and Highway 40 and 73 access. Coming March 20, 2027.", related: ["Montreal", "Ottawa", "Halifax"] },
+    "Saskatoon": { name: "Saskatoon", desc: "Browse Saskatoon hotel deals with our prairie city guide covering riverbank monuments, downtown stays, and Highway 16 and 11 routes. Coming March 20, 2027.", related: ["Winnipeg", "Edmonton", "Calgary"] },
+    "Toronto": { name: "Toronto", desc: "Compare Toronto hotel deals with our city guide covering iconic monuments, downtown stays, and Highway 401, QEW, and DVP corridors. Coming March 20, 2027.", related: ["Mississauga", "Niagara-Falls", "Hamilton"] },
+    "Vancouver": { name: "Vancouver", desc: "Find Vancouver hotel deals with our west coast guide to city monuments, harbour neighbourhoods, and Highway 1 and 99 travel routes. Coming March 20, 2027.", related: ["Victoria", "Whistler", "Kelowna"] },
+    "Victoria": { name: "Victoria", desc: "Explore Victoria hotel deals with our island city guide covering Inner Harbour monuments, historic sites, and Highway 1 and 17 access. Coming March 20, 2027.", related: ["Vancouver", "Whistler", "Kelowna"] },
+    "Whistler": { name: "Whistler", desc: "Compare Whistler hotel deals with our mountain guide covering village monuments, alpine trails, and Sea-to-Sky Highway 99 access. Coming March 20, 2027.", related: ["Vancouver", "Victoria", "Kelowna"] },
+    "Winnipeg": { name: "Winnipeg", desc: "Discover Winnipeg hotel deals with our city guide covering Forks monuments, heritage districts, and Trans-Canada Highway 1 routes. Coming March 20, 2027.", related: ["Saskatoon", "Calgary", "Toronto"] }
+  };
+  const params = new URLSearchParams(window.location.search);
+  const rawCity = params.get("city") || "";
+  const matchedKey = Object.keys(CITY_SEO).find(
+    (k) => k.toLowerCase() === rawCity.trim().toLowerCase()
+  );
+  let canonical = document.querySelector('link[rel="canonical"]');
+  if (!canonical) { canonical = document.createElement("link"); canonical.rel = "canonical"; document.head.appendChild(canonical); }
+  let metaDesc = document.querySelector('meta[name="description"]');
+  if (!metaDesc) { metaDesc = document.createElement("meta"); metaDesc.name = "description"; document.head.appendChild(metaDesc); }
+  if (matchedKey) {
+    const city = CITY_SEO[matchedKey];
+    document.title = city.name + " Hotel Deals | HotBeds.ca";
+    metaDesc.setAttribute("content", city.desc);
+    canonical.setAttribute("href", "https://hotbeds.ca/city.html?city=" + matchedKey);
+    document.addEventListener("DOMContentLoaded", function () {
+      const h1 = document.querySelector("h1");
+      if (h1) h1.textContent = city.name + " Hotel Deals";
+      const nav = document.getElementById("related-cities-links");
+      if (nav) {
+        const linksHtml = ['<a href="/cities.html">All Canadian Cities</a>'].concat(
+          city.related.map((key) => '<a href="/city.html?city=' + key + '">' + CITY_SEO[key].name + ' Hotel Deals</a>')
+        ).join(" \u00b7 ");
+        nav.innerHTML = linksHtml;
+      }
+    });
+  } else {
+    document.title = "Canadian Cities Hotel Guide | HotBeds.ca";
+    canonical.setAttribute("href", "https://hotbeds.ca/cities.html");
+  }
+})();
+</script>
 </head>
 <body class="text-brand-text flex flex-col min-h-screen">
 
@@ -1196,5 +1255,6 @@
 
         });
     </script>
+  <nav id="related-cities-links" aria-label="Related Canadian city hotel guides" style="text-align:center;padding:16px;font-size:14px;"></nav>
 </body>
 </html>
