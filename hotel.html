@@ -18,7 +18,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Hotbeds.ca — Property Details & Room Selection</title>
+    <title>Hotel Deals &amp; Info | HotBeds.ca</title>
+    <meta name="description" content="Check room details, location highlights, and upfront all-in CAD pricing for Canadian hotels on HotBeds.ca. Coming March 20, 2027.">
+    <meta name="robots" content="noindex, follow">
+    <link rel="canonical" href="https://hotbeds.ca/hotel.html">
+    <link rel="icon" href="/favicon.ico" sizes="any">
+    <link rel="shortcut icon" href="/favicon.ico">
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {
@@ -90,6 +95,17 @@
             animation: pulse-dot 2s infinite;
         }
     </style>
+<script>
+(function () {
+  var id = new URLSearchParams(window.location.search).get("id");
+  if (id) {
+    var r = document.querySelector('meta[name="robots"]');
+    if (r) r.setAttribute("content", "index, follow");
+    var c = document.querySelector('link[rel="canonical"]');
+    if (c) c.setAttribute("href", "https://hotbeds.ca/hotel.html?id=" + encodeURIComponent(id));
+  }
+})();
+</script>
 </head>
 <body class="text-brand-text flex flex-col min-h-screen pb-20 lg:pb-0">
 
@@ -1209,5 +1225,9 @@
 
         });
     </script>
+  <nav aria-label="HotBeds.ca pages" style="text-align:center;padding:16px;font-size:14px;">
+    <a href="/cities.html">Canadian Cities Hotel Guide</a> &middot;
+    <a href="/">Canadian Hotel Deals</a>
+  </nav>
 </body>
 </html>
